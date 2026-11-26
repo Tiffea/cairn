@@ -17,6 +17,13 @@ def create_app(database=None):
     app.register_blueprint(api.bp)
     app.register_blueprint(rewards_api.bp)
 
+    # Браузер перед каждым использованием сверяется с сервером (ответ 304, если не изменилось) —
+    # после обновления сразу видна новая версия, без ⌘⇧R
+    @app.after_request
+    def revalidate(response):
+        response.cache_control.no_cache = True
+        return response
+
     # Главная страница — интерфейс из static/
     @app.get("/")
     def index():
