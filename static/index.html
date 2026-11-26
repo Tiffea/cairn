@@ -103,6 +103,10 @@
           <span>Живой граф</span>
           <input type="checkbox" class="switch" id="graph-breathing">
         </label>
+        <label class="setting" title="Длинные названия обрезаются; полное — при наведении на узел">
+          <span>Кратко</span>
+          <input type="checkbox" class="switch" id="graph-short-names">
+        </label>
         <label class="setting">
           <span>Толщина связей</span>
           <input type="range" id="edge-width" min="0.3" max="4" step="0.1">
@@ -110,10 +114,6 @@
         <div class="setting">
           <span>Вложенность</span>
           <div id="labels-seg"></div>
-        </div>
-        <div class="setting">
-          <span>Названия</span>
-          <div id="names-seg"></div>
         </div>
       </section>
     </div>

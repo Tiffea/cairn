@@ -778,15 +778,15 @@ const labelsPicker = createSegmented(document.getElementById("labels-seg"),
   });
 labelsPicker.set(labelLevels);
 
-// Названия на графе: полные или сокращённые; помнится в браузере
+// Тумблер «Кратко»: длинные названия на графе сокращаются; помнится в браузере
+const shortNamesInput = document.getElementById("graph-short-names");
 try { shortNames = localStorage.getItem("graphShortNames") === "true"; } catch {}
-const namesPicker = createSegmented(document.getElementById("names-seg"),
-  [{ value: false, label: "Полные" }, { value: true, label: "Кратко" }], (value) => {
-    shortNames = value;
-    try { localStorage.setItem("graphShortNames", shortNames); } catch {}
-    refreshGraphs();
-  });
-namesPicker.set(shortNames);
+shortNamesInput.checked = shortNames;
+shortNamesInput.addEventListener("change", () => {
+  shortNames = shortNamesInput.checked;
+  try { localStorage.setItem("graphShortNames", shortNames); } catch {}
+  refreshGraphs();
+});
 
 // Толщина связей на графе
 function applyEdgeWidth(view) {
