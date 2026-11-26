@@ -559,8 +559,11 @@ graphMenuEl.addEventListener("click", (event) => {
 
 // Общий переключатель «Законченные задачи» на графе; помнится в браузере
 try { graphShowDoneEl.checked = localStorage.getItem("graphShowDone") === "true"; } catch {}
+// Общая галочка главнее пометок «Показать сделанные» на ветках: при переключении они сбрасываются
 graphShowDoneEl.addEventListener("change", () => {
   try { localStorage.setItem("graphShowDone", graphShowDoneEl.checked); } catch {}
+  branchShowDone.clear();
+  saveSet("graphBranchDone", branchShowDone);
   refreshGraphs();
 });
 
