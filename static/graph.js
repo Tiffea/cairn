@@ -8,8 +8,8 @@ const branchShowDone = new Set(loadSet("graphBranchDone"));
 const LEVEL_MS = 120;
 const GLOW = [1, 0.2, 0.08, 0.05, 0.02, 0.01];
 const GLOW_MS = 250;
-const BREATH_MS = 700;
-const BREATH_FORCE = 2;
+const BREATH_SPEED = 0.0006;
+const BREATH_FORCE = 0.03;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let breathing = !reducedMotion;
 let prevStatus = null;
@@ -546,8 +546,11 @@ breathingInput.addEventListener("change", () => {
   try { localStorage.setItem("graphBreathing", breathing); } catch {}
 });
 
-// Дыхание: раз в BREATH_MS узлы получают едва заметный случайный толчок — граф никогда не замирает
-setInterval(() => {
+// Дыхание: на каждый узел постоянно действует мягкая сила, медленно меняющая направление по синусоиде
+// (у каждого узла свой ритм и сдвиг фазы) — узлы плавно покачиваются, а не вздрагивают
+const breathPhase = new Map();
+function breathStep(time) {
+  requestAnimationFrame(breathStep);
   const network = graphView.network;
   if (!breathing || !network || document.hidden || document.body.dataset.view !== "graph") return;
   const velocities = network.physics?.physicsBody?.velocities;
@@ -555,11 +558,17 @@ setInterval(() => {
   for (const id of graphView.nodes.getIds()) {
     const v = velocities[id];
     if (!v) continue;
-    v.x += (Math.random() - 0.5) * BREATH_FORCE;
-    v.y += (Math.random() - 0.5) * BREATH_FORCE;
+    if (!breathPhase.has(id)) {
+      breathPhase.set(id, [Math.random() * 6.28, Math.random() * 6.28, 0.7 + Math.random() * 0.6]);
+    }
+    const [px, py, speed] = breathPhase.get(id);
+    const t = time * BREATH_SPEED * speed;
+    v.x += Math.sin(t + px) * BREATH_FORCE;
+    v.y += Math.cos(t * 0.8 + py) * BREATH_FORCE;
   }
-  network.startSimulation();
-}, BREATH_MS);
+  if (network.physics.stabilized) network.startSimulation();
+}
+requestAnimationFrame(breathStep);
 
 // Сколько закрытых задач спрятано внутри свёрнутых веток (при включённых «Законченных»)
 function hiddenDoneCount(trees) {
