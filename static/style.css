@@ -110,15 +110,35 @@ body[data-view="list"] #graph-panel { display: none; }
 }
 .panel-toggle:hover, .panel-toggle.pinned { color: var(--text); }
 .panel-toggle.pinned { border-color: var(--fill); }
+/* Панель настроек графа: секции с заголовками, строки «подпись — переключатель» одной высоты */
 .panel-body {
-  width: 260px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); overflow-y: auto;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 8px 12px;
+  width: 272px; max-width: calc(100vw - 32px); max-height: calc(100dvh - 120px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 10px 8px;
 }
 .panel-body[hidden] { display: none; }
-.panel-body summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
-.panel-body details + details { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
-.panel-option { display: flex; align-items: center; gap: 8px; padding: 6px; cursor: pointer; user-select: none; }
-.panel-option.slider input { flex: 1; min-width: 0; accent-color: var(--fill); }
+.panel-section { display: flex; flex-direction: column; gap: 2px; }
+.panel-section + .panel-section { border-top: 1px solid var(--line); margin-top: 8px; padding-top: 10px; }
+.panel-section .plate-title { padding: 0 6px 4px; }
+.setting {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  min-height: 32px; padding: 0 6px; border-radius: 8px; font-size: 13px; user-select: none;
+}
+label.setting { cursor: pointer; }
+label.setting:hover { background: var(--bg); }
+.setting input[type="range"] { width: 104px; accent-color: var(--fill); }
+.setting .segmented button { min-width: 0; padding: 2px 8px; font-size: 12px; }
+
+/* Переключатель-тумблер вместо галочки */
+.switch {
+  appearance: none; -webkit-appearance: none; flex: none; margin: 0; position: relative; cursor: pointer;
+  width: 30px; height: 18px; border-radius: 9px; background: var(--line); transition: background 0.15s;
+}
+.switch::after {
+  content: ""; position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%;
+  background: var(--muted); transition: transform 0.15s, background 0.15s;
+}
+.switch:checked { background: var(--fill); }
+.switch:checked::after { transform: translateX(12px); background: var(--bg); }
 /* Ряд кнопок-сегментов (оценка) */
 .segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
 .segmented button {
@@ -132,23 +152,14 @@ body[data-view="list"] #graph-panel { display: none; }
 .segmented.disabled { opacity: 0.4; }
 .segmented.disabled button { cursor: default; }
 .meta-field { display: flex; align-items: center; gap: 8px; }
-.panel-note { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 0 6px 6px 30px; font-size: 12px; color: var(--muted); }
+.panel-note { display: flex; flex-wrap: wrap; gap: 2px 8px; padding: 0 6px 6px; font-size: 12px; color: var(--muted); }
 .panel-note[hidden] { display: none; }
 .link-btn { border: 0; background: none; padding: 0; color: var(--fill); cursor: pointer; font-size: 12px; }
 .link-btn:hover { text-decoration: underline; }
-/* Настройка в панели: подпись сверху, под ней ряд кнопок */
-.panel-option.stacked { flex-direction: column; align-items: flex-start; gap: 6px; cursor: default; }
-.panel-option.stacked .segmented button { min-width: 0; padding: 3px 12px; }
-.stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
-.stepper button {
-  width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
-  background: var(--bg); border: 1px solid var(--line);
-}
-.stepper button:hover { border-color: var(--fill); }
-.milestone-list { list-style: none; margin: 4px 0; padding: 0; }
+.milestone-list { list-style: none; margin: 0; padding: 0; }
 .milestone-list li {
   display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center;
-  padding: 6px 6px; border-radius: 6px; cursor: pointer;
+  min-height: 32px; padding: 4px 6px; border-radius: 8px; cursor: pointer; font-size: 13px;
 }
 .milestone-list li:hover { background: var(--bg); }
 .milestone-list li { grid-template-columns: 10px 1fr auto auto; }

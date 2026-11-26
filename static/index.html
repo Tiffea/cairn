@@ -85,35 +85,37 @@
   <aside id="graph-panel" class="graph-panel">
     <button id="panel-toggle" class="panel-toggle" aria-label="Настройки графа">⚙</button>
     <div id="panel-body" class="panel-body">
-      <details open>
-        <summary>Milestones</summary>
+      <section class="panel-section">
+        <div class="plate-title">Milestones</div>
         <ul id="milestone-list" class="milestone-list"></ul>
-      </details>
-      <details open>
-        <summary>Отображение</summary>
-        <label class="panel-option">
-          <input type="checkbox" id="graph-show-done"> Законченные задачи
+      </section>
+      <section class="panel-section">
+        <div class="plate-title">Вид</div>
+        <label class="setting">
+          <span>Законченные</span>
+          <input type="checkbox" class="switch" id="graph-show-done">
         </label>
         <div id="collapsed-note" class="panel-note" hidden>
           <span></span>
           <button type="button" id="expand-all" class="link-btn">Развернуть все</button>
         </div>
-        <label class="panel-option">
-          <input type="checkbox" id="graph-breathing"> Живой граф
+        <label class="setting">
+          <span>Живой граф</span>
+          <input type="checkbox" class="switch" id="graph-breathing">
         </label>
-        <label class="panel-option slider">
-          Толщина связей
+        <label class="setting">
+          <span>Толщина связей</span>
           <input type="range" id="edge-width" min="0.3" max="4" step="0.1">
         </label>
-        <div class="panel-option stacked">
-          Вложенность
+        <div class="setting">
+          <span>Вложенность</span>
           <div id="labels-seg"></div>
         </div>
-        <div class="panel-option stacked">
-          Названия
+        <div class="setting">
+          <span>Названия</span>
           <div id="names-seg"></div>
         </div>
-      </details>
+      </section>
     </div>
   </aside>
 

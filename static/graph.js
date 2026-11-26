@@ -781,7 +781,7 @@ labelsPicker.set(labelLevels);
 // Названия на графе: полные или сокращённые; помнится в браузере
 try { shortNames = localStorage.getItem("graphShortNames") === "true"; } catch {}
 const namesPicker = createSegmented(document.getElementById("names-seg"),
-  [{ value: false, label: "Полные" }, { value: true, label: "Сокращённые" }], (value) => {
+  [{ value: false, label: "Полные" }, { value: true, label: "Кратко" }], (value) => {
     shortNames = value;
     try { localStorage.setItem("graphShortNames", shortNames); } catch {}
     refreshGraphs();
