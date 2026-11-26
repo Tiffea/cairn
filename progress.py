@@ -1,0 +1,40 @@
+from collections import defaultdict
+
+FIELDS = ("id", "parent_id", "title", "description", "story_points",
+          "actual_points", "status", "position", "created_at", "done_at")
+
+
+# Вес листа: поправка по факту, если есть, иначе оценка
+def leaf_weight(task):
+    if task["actual_points"] is not None:
+        return task["actual_points"]
+    return task["story_points"]
+
+
+# Дерево от root_id с весом и процентом каждого узла
+def build_tree(rows, root_id):
+    # Разложить строки по id и по родителю
+    by_id = {}
+    children = defaultdict(list)
+    for row in rows:
+        by_id[row["id"]] = row
+        children[row["parent_id"]].append(row)
+
+    # Обойти узел: у родителя вес — сумма детей, у листа — свой
+    def walk(task):
+        node = {key: task[key] for key in FIELDS}
+        kids = sorted(children[task["id"]], key=lambda t: (t["position"], t["id"]))
+        node["children"] = [walk(kid) for kid in kids]
+
+        if node["children"]:
+            node["weight"] = sum(c["weight"] for c in node["children"])
+            node["done_weight"] = sum(c["done_weight"] for c in node["children"])
+        else:
+            node["weight"] = leaf_weight(task)
+            node["done_weight"] = node["weight"] if task["status"] == "done" else 0
+
+        # Процент; None при нулевом весе (показывается как «—»)
+        node["percent"] = node["done_weight"] / node["weight"] * 100 if node["weight"] else None
+        return node
+
+    return walk(by_id[root_id])
