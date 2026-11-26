@@ -250,7 +250,7 @@ function renderAll() {
 // Список и поле новой подзадачи (если было открыто — возвращается на место после перерисовки)
 function renderList() {
   drawList();
-  placeSubInput();
+  placeAddRows();
 }
 
 // Список: все milestones или только выбранная задача с её детьми (listFocusId) и путём сверху
@@ -395,31 +395,19 @@ function deleteTask(task) {
   if (confirm(text)) act(() => api(`/tasks/${task.id}`, { method: "DELETE" }));
 }
 
-// Поле «новая подзадача» под задачей: умный синтаксис (! *5 :: …), Enter — создать и остаться
-// для следующей, Esc или пустое поле при уходе — закрыть. Переживает перерисовку списка (subInputParentId)
+// Строки добавления задач. Постоянная — всегда видна в конце каждого верхнего узла списка
+// (milestone или задача в «Показать отдельно»). Временная — под любой задачей по «+».
+// Умный синтаксис (! *5 :: …); Enter создаёт и курсор остаётся в той же строке для следующей задачи
 let subInputParentId = null;
+let refocusParentId = null;
 
-function openSubInput(parentId) {
-  subInputParentId = parentId;
-  collapsed.delete(parentId);
-  saveSet("collapsed", collapsed);
-  placeSubInput();
-}
-
-function closeSubInput() {
-  subInputParentId = null;
-  treeEl.querySelector(".sub-input")?.remove();
-}
-
-function placeSubInput() {
-  treeEl.querySelector(".sub-input")?.remove();
-  if (subInputParentId === null) return;
-  const node = treeEl.querySelector(`.node[data-id="${subInputParentId}"]`);
-  if (!node) { subInputParentId = null; return; }
-  node.classList.remove("collapsed");
-  const form = el("form", "sub-input");
+function makeAddRow(parentId, persistent, parentTitle) {
+  const form = el("form", persistent ? "sub-input persistent" : "sub-input");
+  form.dataset.parent = parentId;
   const input = el("input");
-  input.placeholder = "Новая подзадача — Enter и следующая, Esc — закрыть";
+  input.placeholder = persistent
+    ? `Новая задача в «${parentTitle}» — Enter`
+    : "Новая подзадача — Enter и следующая, Esc — закрыть";
   input.autocomplete = "off";
   form.append(el("span", "sub-plus", "+"), input);
 
@@ -429,24 +417,65 @@ function placeSubInput() {
     if (!parsed.title) return;
     try {
       await api("/tasks", { method: "POST", body: {
-        title: parsed.title, parent_id: subInputParentId, done_criteria: parsed.criteria,
+        title: parsed.title, parent_id: parentId, done_criteria: parsed.criteria,
         priority: parsed.priority, story_points: parsed.points ?? 0,
       } });
     } catch (err) {
       alert(err.message);
       return;
     }
+    refocusParentId = parentId;
     await loadTree();
   });
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") closeSubInput();
+    if (event.key !== "Escape") return;
+    if (persistent) input.blur(); else closeSubInput();
   });
-  input.addEventListener("blur", () => {
-    setTimeout(() => { if (!input.value.trim() && document.activeElement !== input) closeSubInput(); }, 150);
-  });
+  if (!persistent) {
+    input.addEventListener("blur", () => {
+      setTimeout(() => {
+        if (input.isConnected && !input.value.trim() && document.activeElement !== input) closeSubInput();
+      }, 150);
+    });
+  }
+  return form;
+}
 
-  node.querySelector(":scope > .children").append(form);
-  input.focus();
+// Расставить строки добавления после перерисовки списка и вернуть курсор, если только что создавали
+function placeAddRows() {
+  treeEl.querySelectorAll(".sub-input").forEach((form) => form.remove());
+  const roots = [...treeEl.querySelectorAll(":scope > .node")];
+  for (const node of roots) {
+    const task = findTask(currentTrees, Number(node.dataset.id))?.task;
+    if (task && task.status !== "done") {
+      node.querySelector(":scope > .children").append(makeAddRow(task.id, true, task.title));
+    }
+  }
+  if (subInputParentId !== null && !roots.some((n) => Number(n.dataset.id) === subInputParentId)) {
+    const node = treeEl.querySelector(`.node[data-id="${subInputParentId}"]`);
+    if (node) {
+      node.classList.remove("collapsed");
+      node.querySelector(":scope > .children").append(makeAddRow(subInputParentId, false));
+    } else {
+      subInputParentId = null;
+    }
+  }
+  const focusId = refocusParentId ?? subInputParentId;
+  refocusParentId = null;
+  if (focusId !== null) treeEl.querySelector(`.sub-input[data-parent="${focusId}"] input`)?.focus();
+}
+
+// «+» у задачи: открыть под ней строку новой подзадачи (у верхнего узла — просто курсор в постоянную строку)
+function openSubInput(parentId) {
+  subInputParentId = parentId;
+  collapsed.delete(parentId);
+  saveSet("collapsed", collapsed);
+  placeAddRows();
+}
+
+function closeSubInput() {
+  subInputParentId = null;
+  treeEl.querySelector(".sub-input:not(.persistent)")?.remove();
 }
 
 // Кнопка «+» в строке (видна при наведении): открыть поле новой подзадачи

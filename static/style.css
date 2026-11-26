@@ -224,6 +224,12 @@ nav { display: flex; align-items: center; }
 }
 .sub-plus { color: var(--fill); width: 18px; text-align: center; }
 .sub-input input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 2px 0; }
+/* Постоянная строка: неброская, рамка появляется при наведении и вводе */
+.sub-input.persistent { border-color: transparent; background: none; }
+.sub-input.persistent .sub-plus { color: var(--muted); }
+.sub-input.persistent:hover { border-color: var(--line); }
+.sub-input.persistent:focus-within { border-color: var(--fill); background: var(--bg); }
+.sub-input.persistent:focus-within .sub-plus { color: var(--fill); }
 
 /* Кнопка меню «⋯» */
 .more {
