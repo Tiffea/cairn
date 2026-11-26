@@ -1,0 +1,260 @@
+from flask import Blueprint, abort, request
+
+from db import get_db
+from progress import build_tree
+
+bp = Blueprint("api", __name__, url_prefix="/api")
+
+POINTS = (0, 1, 2, 3, 5, 8, 13)
+
+SUMMARY = ("id", "title", "status", "weight", "done_weight", "percent")
+
+SUBTREE_CTE = """
+WITH RECURSIVE sub AS (
+    SELECT * FROM tasks WHERE id = ?
+    UNION ALL
+    SELECT t.* FROM tasks t JOIN sub s ON t.parent_id = s.id
+)
+"""
+
+SUBTREE_SQL = SUBTREE_CTE + "SELECT * FROM sub"
+
+OPEN_DESCENDANTS_SQL = SUBTREE_CTE + "SELECT COUNT(*) FROM sub WHERE status = 'open' AND id != ?"
+
+CLOSE_SUBTREE_SQL = SUBTREE_CTE + """
+UPDATE tasks SET status = 'done', done_at = datetime('now')
+WHERE id IN (SELECT id FROM sub) AND status = 'open'
+"""
+
+REOPEN_ANCESTORS_SQL = """
+WITH RECURSIVE up AS (
+    SELECT id, parent_id FROM tasks WHERE id = ?
+    UNION ALL
+    SELECT t.id, t.parent_id FROM tasks t JOIN up u ON t.id = u.parent_id
+)
+UPDATE tasks SET status = 'open', done_at = NULL
+WHERE id IN (SELECT id FROM up) AND status = 'done'
+"""
+
+
+# Ответ 400 с текстом ошибки
+def bad_request(message):
+    return {"error": message}, 400
+
+
+# Проверка, что сервер жив
+@bp.get("/health")
+def health():
+    return {"status": "ok"}
+
+
+# Список мегапроектов с процентами (без детей)
+@bp.get("/projects")
+def list_projects():
+    rows = get_db().execute("SELECT * FROM tasks").fetchall()
+    roots = sorted((r for r in rows if r["parent_id"] is None),
+                   key=lambda r: (r["position"], r["id"]))
+    result = []
+    for root in roots:
+        tree = build_tree(rows, root["id"])
+        result.append({key: tree[key] for key in SUMMARY})
+    return result
+
+
+# Дерево от любого узла: сам узел и все потомки с процентами
+@bp.get("/tasks/<int:task_id>/tree")
+def task_tree(task_id):
+    rows = get_db().execute(SUBTREE_SQL, (task_id,)).fetchall()
+    if not rows:
+        abort(404)
+    return build_tree(rows, task_id)
+
+
+# Создать задачу; закрытые предки снова открываются
+@bp.post("/tasks")
+def create_task():
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return bad_request("ожидается JSON-объект")
+
+    # Проверка полей
+    title = (data.get("title") or "").strip()
+    if not title:
+        return bad_request("title обязателен")
+    story_points = data.get("story_points", 0)
+    if type(story_points) is not int or story_points not in POINTS:
+        return bad_request(f"story_points должен быть одним из {POINTS}")
+    parent_id = data.get("parent_id")
+
+    db = get_db()
+    if parent_id is not None and not db.execute(
+            "SELECT 1 FROM tasks WHERE id = ?", (parent_id,)).fetchone():
+        return bad_request("родитель не найден")
+
+    # Новая задача встаёт в конец среди соседей
+    position = db.execute(
+        "SELECT COALESCE(MAX(position) + 1, 0) FROM tasks WHERE parent_id IS ?",
+        (parent_id,)).fetchone()[0]
+
+    # Вставка и открытие закрытых предков — одной транзакцией
+    with db:
+        cur = db.execute(
+            "INSERT INTO tasks (parent_id, title, description, story_points, position) "
+            "VALUES (?, ?, ?, ?, ?)",
+            (parent_id, title, data.get("description"), story_points, position))
+        if parent_id is not None:
+            db.execute(REOPEN_ANCESTORS_SQL, (parent_id,))
+
+    task = db.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
+    return dict(task), 201
+
+
+# Закрыть задачу; родителя — только когда всё внутри закрыто, или с force
+@bp.post("/tasks/<int:task_id>/close")
+def close_task(task_id):
+    data = request.get_json(silent=True) or {}
+    if not isinstance(data, dict):
+        return bad_request("ожидается JSON-объект")
+
+    db = get_db()
+    task = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if task is None:
+        abort(404)
+    if task["status"] == "done":
+        return bad_request("задача уже закрыта")
+
+    has_children = db.execute(
+        "SELECT 1 FROM tasks WHERE parent_id = ?", (task_id,)).fetchone() is not None
+
+    # Вес по факту — только у листа и только по шкале
+    actual_points = data.get("actual_points")
+    if actual_points is not None:
+        if has_children:
+            return bad_request("у родителя вес считается по детям")
+        if type(actual_points) is not int or actual_points not in POINTS:
+            return bad_request(f"actual_points должен быть одним из {POINTS}")
+
+    # Открытые потомки блокируют закрытие без force
+    open_count = db.execute(OPEN_DESCENDANTS_SQL, (task_id, task_id)).fetchone()[0]
+    if open_count and data.get("force") is not True:
+        return {"error": "внутри есть открытые задачи", "open_descendants": open_count}, 409
+
+    # Закрыть узел вместе со всеми открытыми потомками
+    with db:
+        if actual_points is not None:
+            db.execute("UPDATE tasks SET actual_points = ? WHERE id = ?", (actual_points, task_id))
+        db.execute(CLOSE_SUBTREE_SQL, (task_id,))
+
+    return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+
+
+# Открыть закрытую задачу; закрытые предки тоже открываются, потомки остаются как есть
+@bp.post("/tasks/<int:task_id>/reopen")
+def reopen_task(task_id):
+    db = get_db()
+    task = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if task is None:
+        abort(404)
+    if task["status"] == "open":
+        return bad_request("задача уже открыта")
+
+    with db:
+        db.execute(REOPEN_ANCESTORS_SQL, (task_id,))
+
+    return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+
+
+EDITABLE = ("title", "description", "story_points", "actual_points")
+
+
+# Изменить поля задачи; статус меняется только через close/reopen
+@bp.patch("/tasks/<int:task_id>")
+def update_task(task_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or not data:
+        return bad_request("ожидается непустой JSON-объект")
+    unknown = set(data) - set(EDITABLE)
+    if unknown:
+        return bad_request(f"нельзя менять поля: {', '.join(sorted(unknown))}")
+
+    db = get_db()
+    task = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if task is None:
+        abort(404)
+
+    # Проверка каждого присланного поля
+    if "title" in data:
+        if not isinstance(data["title"], str) or not data["title"].strip():
+            return bad_request("title не может быть пустым")
+        data["title"] = data["title"].strip()
+    if "description" in data and data["description"] is not None \
+            and not isinstance(data["description"], str):
+        return bad_request("description должен быть строкой")
+    if "story_points" in data:
+        sp = data["story_points"]
+        if type(sp) is not int or sp not in POINTS:
+            return bad_request(f"story_points должен быть одним из {POINTS}")
+    if data.get("actual_points") is not None:
+        ap = data["actual_points"]
+        if type(ap) is not int or ap not in POINTS:
+            return bad_request(f"actual_points должен быть одним из {POINTS}")
+        if db.execute("SELECT 1 FROM tasks WHERE parent_id = ?", (task_id,)).fetchone():
+            return bad_request("у родителя вес считается по детям")
+
+    # Обновить только присланные поля
+    assignments = ", ".join(f"{field} = ?" for field in data)
+    with db:
+        db.execute(f"UPDATE tasks SET {assignments} WHERE id = ?", (*data.values(), task_id))
+
+    return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+
+
+# Перенести задачу с веткой к другому родителю (null — сделать мегапроектом)
+@bp.post("/tasks/<int:task_id>/move")
+def move_task(task_id):
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict) or "parent_id" not in data:
+        return bad_request("ожидается JSON с parent_id")
+    parent_id = data["parent_id"]
+    if parent_id is not None and type(parent_id) is not int:
+        return bad_request("parent_id должен быть числом или null")
+
+    db = get_db()
+    subtree = db.execute(SUBTREE_SQL, (task_id,)).fetchall()
+    if not subtree:
+        abort(404)
+
+    # Новый родитель существует и не лежит внутри переносимой ветки
+    if parent_id is not None:
+        if not db.execute("SELECT 1 FROM tasks WHERE id = ?", (parent_id,)).fetchone():
+            return bad_request("родитель не найден")
+        if parent_id in {row["id"] for row in subtree}:
+            return bad_request("нельзя перенести задачу внутрь самой себя")
+
+    # Встать в конец среди новых соседей
+    position = db.execute(
+        "SELECT COALESCE(MAX(position) + 1, 0) FROM tasks WHERE parent_id IS ? AND id != ?",
+        (parent_id, task_id)).fetchone()[0]
+
+    # Перенос; если в ветке есть открытые задачи — открыть закрытых новых предков
+    with db:
+        db.execute("UPDATE tasks SET parent_id = ?, position = ? WHERE id = ?",
+                   (parent_id, position, task_id))
+        if parent_id is not None and any(row["status"] == "open" for row in subtree):
+            db.execute(REOPEN_ANCESTORS_SQL, (parent_id,))
+
+    return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
+
+
+# Удалить задачу со всей веткой; вернуть число удалённых
+@bp.delete("/tasks/<int:task_id>")
+def delete_task(task_id):
+    db = get_db()
+    count = len(db.execute(SUBTREE_SQL, (task_id,)).fetchall())
+    if not count:
+        abort(404)
+
+    with db:
+        db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
+
+    return {"deleted": count}

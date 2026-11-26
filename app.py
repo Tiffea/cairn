@@ -3,15 +3,15 @@ from pathlib import Path
 
 from flask import Flask
 
+import api
 import db
 
-# Приложение и путь к базе (CAIRN_DB переопределяет, по умолчанию — cairn.db рядом с кодом)
-app = Flask(__name__)
-app.config["DATABASE"] = os.environ.get("CAIRN_DB", Path(__file__).parent / "cairn.db")
-db.init_app(app)
 
-
-# Проверка, что сервер жив
-@app.get("/api/health")
-def health():
-    return {"status": "ok"}
+# Собрать приложение; путь к базе: аргумент → CAIRN_DB → cairn.db рядом с кодом
+def create_app(database=None):
+    app = Flask(__name__)
+    app.config["DATABASE"] = database or os.environ.get(
+        "CAIRN_DB", Path(__file__).parent / "cairn.db")
+    db.init_app(app)
+    app.register_blueprint(api.bp)
+    return app
