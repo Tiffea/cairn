@@ -201,9 +201,10 @@ nav { display: flex; align-items: center; }
 .bar { height: 6px; background: var(--bar); border-radius: 3px; overflow: hidden; }
 /* Скрытые шкала и процент держат место в сетке, чтобы проценты стояли ровным столбцом */
 .bar.bar-off, .percent.pct-off { visibility: hidden; }
-/* Шкала чек-листа из описания: как обычная шкала, только цветом мха */
+/* Шкала чек-листа из описания: короткая и чуть толще, цветом мха, без процента цифрами */
+.bar.bar-checklist { width: 72px; height: 8px; border-radius: 4px; justify-self: end; }
 .bar.bar-checklist .fill { background: var(--moss); }
-.percent.pct-checklist { color: var(--moss); }
+.percent.pct-checklist { visibility: hidden; }
 .fill { height: 100%; background: var(--fill); }
 .percent { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
