@@ -223,7 +223,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
   row.append(renderArrow(task, node), renderCheck(task), titleCell,
-             bar, percent, renderMore(task));
+             bar, percent, renderAddSub(task), renderMore(task));
   node.append(row);
 
   const children = el("div", "children");
@@ -247,8 +247,14 @@ function renderAll() {
   for (const listener of treeListeners) listener(currentTrees);
 }
 
-// Список: все milestones или только выбранная задача с её детьми (listFocusId) и путём сверху
+// Список и поле новой подзадачи (если было открыто — возвращается на место после перерисовки)
 function renderList() {
+  drawList();
+  placeSubInput();
+}
+
+// Список: все milestones или только выбранная задача с её детьми (listFocusId) и путём сверху
+function drawList() {
   listCrumbsEl.replaceChildren();
   if (listFocusId === null) {
     treeEl.replaceChildren(...currentTrees.map((tree) => renderNode(tree, 0)));
@@ -389,34 +395,66 @@ function deleteTask(task) {
   if (confirm(text)) act(() => api(`/tasks/${task.id}`, { method: "DELETE" }));
 }
 
-// Форма добавления: название + оценка; Enter — сохранить, Esc — отмена
-function showAddForm(container, parentId) {
-  container.querySelector(":scope > .add-form")?.remove();
-  const form = el("form", "add-form");
-  const input = el("input");
-  input.placeholder = parentId ? "Новая задача" : "Новый milestone";
-  const points = el("select");
-  for (const p of POINTS) points.append(new Option(`${p} SP`, p));
-  form.append(input, points, el("button", "btn", "Добавить"));
+// Поле «новая подзадача» под задачей: умный синтаксис (! *5 :: …), Enter — создать и остаться
+// для следующей, Esc или пустое поле при уходе — закрыть. Переживает перерисовку списка (subInputParentId)
+let subInputParentId = null;
 
-  form.addEventListener("submit", (event) => {
+function openSubInput(parentId) {
+  subInputParentId = parentId;
+  collapsed.delete(parentId);
+  saveSet("collapsed", collapsed);
+  placeSubInput();
+}
+
+function closeSubInput() {
+  subInputParentId = null;
+  treeEl.querySelector(".sub-input")?.remove();
+}
+
+function placeSubInput() {
+  treeEl.querySelector(".sub-input")?.remove();
+  if (subInputParentId === null) return;
+  const node = treeEl.querySelector(`.node[data-id="${subInputParentId}"]`);
+  if (!node) { subInputParentId = null; return; }
+  node.classList.remove("collapsed");
+  const form = el("form", "sub-input");
+  const input = el("input");
+  input.placeholder = "Новая подзадача — Enter и следующая, Esc — закрыть";
+  input.autocomplete = "off";
+  form.append(el("span", "sub-plus", "+"), input);
+
+  form.addEventListener("submit", async (event) => {
     event.preventDefault();
-    const title = input.value.trim();
-    if (!title) return;
-    act(async () => {
-      await api("/tasks", {
-        method: "POST",
-        body: { title, parent_id: parentId, story_points: Number(points.value) },
-      });
-      form.remove();
-    });
+    const parsed = parseQuick(input.value);
+    if (!parsed.title) return;
+    try {
+      await api("/tasks", { method: "POST", body: {
+        title: parsed.title, parent_id: subInputParentId, done_criteria: parsed.criteria,
+        priority: parsed.priority, story_points: parsed.points ?? 0,
+      } });
+    } catch (err) {
+      alert(err.message);
+      return;
+    }
+    await loadTree();
   });
   input.addEventListener("keydown", (event) => {
-    if (event.key === "Escape") form.remove();
+    if (event.key === "Escape") closeSubInput();
+  });
+  input.addEventListener("blur", () => {
+    setTimeout(() => { if (!input.value.trim() && document.activeElement !== input) closeSubInput(); }, 150);
   });
 
-  container.append(form);
+  node.querySelector(":scope > .children").append(form);
   input.focus();
+}
+
+// Кнопка «+» в строке (видна при наведении): открыть поле новой подзадачи
+function renderAddSub(task) {
+  const button = el("button", "add-sub", "+");
+  button.title = "Добавить подзадачу";
+  button.addEventListener("click", () => openSubInput(task.id));
+  return button;
 }
 
 // Меню действий: показать под кнопкой
@@ -435,18 +473,12 @@ function closeMenu() {
   menuTask = null;
 }
 
-// Пункты меню: добавить подзадачу (раскрыв ветку) или удалить
+// Пункт меню: удалить
 menuEl.addEventListener("click", (event) => {
   const action = event.target.dataset.action;
   const task = menuTask;
   closeMenu();
-  if (!task || !action) return;
-  if (action === "delete") return deleteTask(task);
-  const node = treeEl.querySelector(`.node[data-id="${task.id}"]`);
-  node.classList.remove("collapsed");
-  collapsed.delete(task.id);
-  saveSet("collapsed", collapsed);
-  showAddForm(node.querySelector(":scope > .children"), task.id);
+  if (task && action === "delete") deleteTask(task);
 });
 
 // Клик вне меню закрывает его

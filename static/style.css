@@ -178,7 +178,7 @@ nav { display: flex; align-items: center; }
 .node > .children { margin-left: 18px; border-left: 1px solid var(--line); padding-left: 10px; }
 .row {
   display: grid;
-  grid-template-columns: 16px 18px 1fr minmax(80px, 160px) 44px 24px;
+  grid-template-columns: 16px 18px 1fr minmax(80px, 160px) 44px 18px 24px;
   gap: 10px;
   align-items: center;
   padding: 6px 0;
@@ -207,6 +207,23 @@ nav { display: flex; align-items: center; }
 .percent.pct-checklist { visibility: hidden; }
 .fill { height: 100%; background: var(--fill); }
 .percent { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+
+/* «+» подзадачи: появляется при наведении на строку (на телефоне виден всегда) */
+.add-sub {
+  border: 0; background: none; padding: 0; color: var(--muted); font-size: 18px; line-height: 1;
+  cursor: pointer; opacity: 0; transition: opacity 0.12s;
+}
+.row:hover .add-sub, .add-sub:focus-visible { opacity: 1; }
+.add-sub:hover { color: var(--fill); }
+@media (hover: none) { .add-sub { opacity: 0.6; } }
+
+/* Поле новой подзадачи под задачей — на уровне её детей */
+.sub-input {
+  display: flex; align-items: center; gap: 10px; margin: 2px 0 4px; padding: 4px 8px;
+  border: 1px solid var(--fill); border-radius: 8px; background: var(--bg);
+}
+.sub-plus { color: var(--fill); width: 18px; text-align: center; }
+.sub-input input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 2px 0; }
 
 /* Кнопка меню «⋯» */
 .more {
@@ -244,15 +261,6 @@ body.hide-done .done { display: none; }
 .menu button:disabled { opacity: 0.4; cursor: default; background: none; }
 .menu .danger { color: var(--danger); }
 
-/* Форма добавления задачи */
-.add-form { display: flex; gap: 8px; padding: 6px 0; }
-.add-form input {
-  flex: 1; min-width: 0; padding: 6px 8px;
-  background: var(--bg); border: 1px solid var(--fill); border-radius: 6px;
-}
-.add-form select {
-  background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0 4px;
-}
 
 /* Редактор: полноэкранная панель, выезжает справа */
 .editor {
@@ -533,7 +541,7 @@ body.sidebar .graph-panel { top: 16px; }
 
 /* Телефон: шкала уже, меньше отступы */
 @media (max-width: 520px) {
-  .row { grid-template-columns: 16px 18px 1fr 50px 36px 20px; gap: 8px; }
+  .row { grid-template-columns: 16px 18px 1fr 50px 36px 18px 20px; gap: 8px; }
   .node > .children { margin-left: 8px; padding-left: 8px; }
   .toggle { font-size: 13px; }
 }
