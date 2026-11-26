@@ -48,9 +48,9 @@ def health():
     return {"status": "ok"}
 
 
-# Список мегапроектов с процентами (без детей)
-@bp.get("/projects")
-def list_projects():
+# Список milestones с процентами (без детей)
+@bp.get("/milestones")
+def list_milestones():
     rows = get_db().execute("SELECT * FROM tasks").fetchall()
     roots = sorted((r for r in rows if r["parent_id"] is None),
                    key=lambda r: (r["position"], r["id"]))
@@ -209,7 +209,7 @@ def update_task(task_id):
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
 
-# Перенести задачу с веткой к другому родителю (null — сделать мегапроектом)
+# Перенести задачу с веткой к другому родителю (null — сделать milestone)
 @bp.post("/tasks/<int:task_id>/move")
 def move_task(task_id):
     data = request.get_json(silent=True)

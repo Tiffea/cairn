@@ -7,7 +7,7 @@ def status_of(app, task_id):
         return get_db().execute("SELECT status FROM tasks WHERE id = ?", (task_id,)).fetchone()[0]
 
 
-# Мегапроект: без родителя, значения по умолчанию из схемы
+# Milestone: без родителя, значения по умолчанию из схемы
 def test_create_megaproject(client):
     resp = client.post("/api/tasks", json={"title": "Мега"})
     assert resp.status_code == 201

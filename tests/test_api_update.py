@@ -54,12 +54,12 @@ def test_move(client, insert):
     assert client.get("/api/tasks/2/tree").json["weight"] == 0
 
 
-# Перенос в корень делает задачу мегапроектом
+# Перенос в корень делает задачу milestone
 def test_move_to_root(client, insert):
     insert(id=1, title="Мега")
     insert(id=2, parent_id=1, title="A")
     client.post("/api/tasks/2/move", json={"parent_id": None})
-    assert {p["title"] for p in client.get("/api/projects").json} == {"Мега", "A"}
+    assert {p["title"] for p in client.get("/api/milestones").json} == {"Мега", "A"}
 
 
 # Открытая ветка в закрытом родителе открывает его; закрытая — нет

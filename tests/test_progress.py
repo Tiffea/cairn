@@ -37,7 +37,7 @@ def test_parent_own_points_ignored():
     assert tree["percent"] == 50
 
 
-# Нулевой вес: пустой мегапроект и заготовки на 0 дают None
+# Нулевой вес: пустой milestone и заготовки на 0 дают None
 def test_zero_weight_is_none():
     assert build_tree([task(1)], 1)["percent"] is None
     assert build_tree([task(1), task(2, 1, status="done"), task(3, 1)], 1)["percent"] is None
@@ -49,7 +49,7 @@ def test_zero_point_done_leaf_adds_nothing():
     assert tree["percent"] == 0
 
 
-# Процент складывается через все уровни: мегапроект → проект → подпроект → задача
+# Процент складывается через все уровни: milestone → проект → подпроект → задача
 def test_nested_levels():
     rows = [task(1), task(2, 1), task(3, 2), task(4, 3, sp=5, status="done"),
             task(5, 3, sp=5), task(6, 1, sp=8)]
@@ -75,7 +75,7 @@ def test_children_order():
     assert [c["id"] for c in build_tree(rows, 1)["children"]] == [3, 4, 2]
 
 
-# Мегапроекты независимы: чужие задачи в дерево не попадают
+# Milestones независимы: чужие задачи в дерево не попадают
 def test_other_megaproject_ignored():
     rows = [task(1), task(2, 1, sp=3, status="done"), task(10), task(11, 10, sp=5)]
     tree = build_tree(rows, 1)

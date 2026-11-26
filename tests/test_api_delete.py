@@ -14,12 +14,12 @@ def test_delete_branch(client, insert):
     assert tree["weight"] == 2
 
 
-# Удаление мегапроекта убирает его из списка
+# Удаление milestone убирает его из списка
 def test_delete_megaproject(client, insert):
     insert(id=1, title="Мега")
     insert(id=2, parent_id=1, title="a")
     assert client.delete("/api/tasks/1").json == {"deleted": 2}
-    assert client.get("/api/projects").json == []
+    assert client.get("/api/milestones").json == []
 
 
 # Нет задачи — 404

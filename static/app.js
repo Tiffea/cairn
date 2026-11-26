@@ -2,7 +2,10 @@ const treeEl = document.getElementById("tree");
 const showDoneEl = document.getElementById("show-done");
 const menuEl = document.getElementById("menu");
 const POINTS = [0, 1, 2, 3, 5, 8, 13];
-const collapsed = new Set(loadCollapsed());
+const collapsed = new Set(loadSet("collapsed"));
+const treeListeners = [];
+const themeListeners = [];
+let currentTrees = [];
 let menuTask = null;
 
 // Запрос к API; ошибка — исключение с текстом и кодом ответа
@@ -22,19 +25,37 @@ async function api(path, options = {}) {
   return data;
 }
 
-// Свёрнутые ветки из браузера (список id)
-function loadCollapsed() {
-  try { return JSON.parse(localStorage.getItem("collapsed")) || []; } catch { return []; }
+// Набор id из браузера (свёрнутые ветки и т. п.)
+function loadSet(key) {
+  try { return JSON.parse(localStorage.getItem(key)) || []; } catch { return []; }
 }
 
-// Сохранить свёрнутые ветки
-function saveCollapsed() {
-  try { localStorage.setItem("collapsed", JSON.stringify([...collapsed])); } catch {}
+// Сохранить набор id в браузере
+function saveSet(key, set) {
+  try { localStorage.setItem(key, JSON.stringify([...set])); } catch {}
 }
 
-// Класс цвета по глубине: мегапроект, проект, подпроект, глубже
+// Класс уровня по глубине (для начертания названия)
 function levelClass(depth) {
   return depth <= 2 ? `level-${depth}` : "level-deep";
+}
+
+// Значение CSS-переменной текущей темы
+function cssVar(name) {
+  return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
+
+// Самый большой вес в milestone, не считая сам корень
+function maxWeight(tree) {
+  return Math.max(0, ...tree.children.map((c) => Math.max(c.weight, maxWeight(c))));
+}
+
+// Вид узла: milestone — светло-серый, задачи — серые, законченные — тёмно-зелёные; k (0..1) — доля веса для размера
+function nodeLook(task, depth, maxW) {
+  const done = task.status === "done";
+  if (depth === 0) return { color: cssVar(done ? "--done" : "--stone"), k: 1, root: true };
+  const k = maxW ? Math.sqrt(task.weight) / Math.sqrt(maxW) : 0;
+  return { color: cssVar(done ? "--done" : "--node"), k, root: false };
 }
 
 // Процент для показа: целое число или «—» при нулевом весе
@@ -63,7 +84,7 @@ function renderArrow(task, node) {
     node.classList.toggle("collapsed");
     if (node.classList.contains("collapsed")) collapsed.add(task.id);
     else collapsed.delete(task.id);
-    saveCollapsed();
+    saveSet("collapsed", collapsed);
   });
   return arrow;
 }
@@ -86,9 +107,11 @@ function renderMore(task) {
   return more;
 }
 
-// Узел дерева: строка и дети рекурсивно
-function renderNode(task, depth) {
+// Узел дерева: строка и дети рекурсивно; maxW — самый большой вес в milestone
+function renderNode(task, depth, maxW = maxWeight(task)) {
   const node = el("div", `node ${levelClass(depth)}`);
+  const look = nodeLook(task, depth, maxW);
+  node.style.setProperty("--color", look.color);
   node.dataset.id = task.id;
   if (task.status === "done") node.classList.add("done");
   if (collapsed.has(task.id)) node.classList.add("collapsed");
@@ -105,17 +128,58 @@ function renderNode(task, depth) {
   node.append(row);
 
   const children = el("div", "children");
-  for (const child of task.children) children.append(renderNode(child, depth + 1));
+  for (const child of task.children) children.append(renderNode(child, depth + 1, maxW));
   node.append(children);
   return node;
 }
 
-// Загрузить все мегапроекты с деревьями и нарисовать
+// Загрузить все milestones с деревьями, нарисовать список и оповестить другие виды
 async function loadTree() {
-  const projects = await api("/projects");
-  const trees = await Promise.all(projects.map((p) => api(`/tasks/${p.id}/tree`)));
-  treeEl.replaceChildren(...trees.map((tree) => renderNode(tree, 0)));
-  if (!trees.length) treeEl.append(el("p", "empty", "Пока нет мегапроектов"));
+  const milestones = await api("/milestones");
+  const trees = await Promise.all(milestones.map((p) => api(`/tasks/${p.id}/tree`)));
+  currentTrees = trees;
+  renderAll();
+}
+
+// Нарисовать список и оповестить другие виды по уже загруженным деревьям
+function renderAll() {
+  treeEl.replaceChildren(...currentTrees.map((tree) => renderNode(tree, 0)));
+  if (!currentTrees.length) treeEl.append(el("p", "empty", "Пока нет milestones"));
+  for (const listener of treeListeners) listener(currentTrees);
+}
+
+// Применить тему: атрибут на <html>, иконка кнопки, перерисовка цветов
+function applyTheme(theme) {
+  document.documentElement.dataset.theme = theme;
+  document.getElementById("theme-toggle").textContent = theme === "light" ? "☾" : "☀";
+  for (const listener of themeListeners) listener(theme);
+  renderAll();
+}
+
+// Кнопка темы: переключить и запомнить
+document.getElementById("theme-toggle").addEventListener("click", () => {
+  const theme = document.documentElement.dataset.theme === "light" ? "dark" : "light";
+  try { localStorage.setItem("theme", theme); } catch {}
+  applyTheme(theme);
+});
+
+// Переключить вид по адресу (#/list, #/graph, #/graph/<id>, #/branch/<id>); «назад» браузера работает сам
+function route() {
+  const branch = location.hash.match(/^#\/branch\/(\d+)$/);
+  const graph = location.hash.match(/^#\/graph(?:\/(\d+))?$/);
+  const view = branch ? "branch" : graph ? "graph" : "list";
+  document.body.dataset.view = view;
+  for (const tab of document.querySelectorAll(".tab")) {
+    tab.classList.toggle("active", tab.dataset.view === view);
+  }
+  const section = document.getElementById(`view-${view}`);
+  section.classList.remove("view-enter");
+  void section.offsetWidth;
+  section.classList.add("view-enter");
+  closeMenu();
+  closeGraphMenu();
+  if (view === "graph") showGraph(graph[1] ? Number(graph[1]) : null);
+  if (view === "branch") showBranch(Number(branch[1]));
 }
 
 // Выполнить действие и перерисовать; ошибку показать
@@ -156,7 +220,7 @@ function showAddForm(container, parentId) {
   container.querySelector(":scope > .add-form")?.remove();
   const form = el("form", "add-form");
   const input = el("input");
-  input.placeholder = parentId ? "Новая задача" : "Новый мегапроект";
+  input.placeholder = parentId ? "Новая задача" : "Новый milestone";
   const points = el("select");
   for (const p of POINTS) points.append(new Option(`${p} SP`, p));
   form.append(input, points, el("button", "btn", "Добавить"));
@@ -207,7 +271,7 @@ menuEl.addEventListener("click", (event) => {
   const node = treeEl.querySelector(`.node[data-id="${task.id}"]`);
   node.classList.remove("collapsed");
   collapsed.delete(task.id);
-  saveCollapsed();
+  saveSet("collapsed", collapsed);
   showAddForm(node.querySelector(":scope > .children"), task.id);
 });
 
@@ -216,9 +280,9 @@ document.addEventListener("click", (event) => {
   if (!menuEl.hidden && !menuEl.contains(event.target)) closeMenu();
 });
 
-// Кнопка «+ Мегапроект» в шапке
-document.getElementById("add-mega").addEventListener("click", () => {
-  showAddForm(document.getElementById("add-mega-slot"), null);
+// Кнопка «+ Milestone» в шапке
+document.getElementById("add-milestone").addEventListener("click", () => {
+  showAddForm(document.getElementById("add-milestone-slot"), null);
 });
 
 // Переключатель закрытых: состояние помнится в браузере
@@ -234,5 +298,9 @@ function initShowDone() {
   apply();
 }
 
+window.addEventListener("hashchange", route);
+document.addEventListener("DOMContentLoaded", route);
+
 initShowDone();
+applyTheme(document.documentElement.dataset.theme || "dark");
 loadTree().catch((err) => treeEl.replaceChildren(el("p", "empty", `Ошибка: ${err.message}`)));

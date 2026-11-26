@@ -40,7 +40,7 @@ async function ensureMarkdownEditor() {
     previewStyle: "tab",
     height: "auto",
     minHeight: "300px",
-    theme: "dark",
+    theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
     language: "ru-RU",
     usageStatistics: false,
     placeholder: "Описание…",
@@ -144,6 +144,14 @@ apSelect.addEventListener("change", () => {
 document.getElementById("editor-close").addEventListener("click", closeEditor);
 document.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && editorTask) closeEditor();
+});
+
+// Тема редактора следует за темой приложения
+themeListeners.push((theme) => {
+  const body = document.getElementById("editor-body");
+  for (const node of [body, ...body.querySelectorAll(".toastui-editor-defaultUI")]) {
+    node.classList.toggle("toastui-editor-dark", theme !== "light");
+  }
 });
 
 fillPointOptions();

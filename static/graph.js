@@ -1,0 +1,555 @@
+const graphMenuEl = document.getElementById("graph-menu");
+const graphShowDoneEl = document.getElementById("graph-show-done");
+const breadcrumbsEl = document.getElementById("breadcrumbs");
+const milestoneListEl = document.getElementById("milestone-list");
+const graphPanelEl = document.getElementById("graph-panel");
+const panelBodyEl = document.getElementById("panel-body");
+const graphCollapsed = new Set(loadSet("graphCollapsed"));
+const branchShowDone = new Set(loadSet("graphBranchDone"));
+const LEVEL_MS = 120;
+const GLOW = [1, 0.2, 0.08, 0.05, 0.02, 0.01];
+const GLOW_MS = 250;
+const GLOW_LEVEL_DELAY = 40;
+const ZOOM_SENSITIVITY = 0.01;
+const ZOOM_EASE = 0.25;
+const ZOOM_MIN = 0.1;
+const ZOOM_MAX = 4;
+let graphMenuTask = null;
+let graphMenuView = null;
+let branchRootId = null;
+let graphFilterId = null;
+let panelPinned = false;
+
+// Общие настройки: точки, тонкие прямые линии, подсветка при наведении
+const BASE_OPTIONS = {
+  nodes: { shape: "dot", borderWidth: 0, borderWidthSelected: 2, font: { size: 11, face: "-apple-system, sans-serif" } },
+  edges: { width: 0.8, smooth: false },
+  interaction: { hover: true },
+};
+
+// Общий граф: свободная раскладка, упругая физика («резинка»)
+const GRAPH_OPTIONS = {
+  ...BASE_OPTIONS,
+  physics: {
+    solver: "forceAtlas2Based",
+    forceAtlas2Based: { gravitationalConstant: -35, springLength: 60, springConstant: 0.12, damping: 0.3 },
+    stabilization: { iterations: 200 },
+  },
+};
+
+// Страница ветки: дерево слева направо, та же упругость
+const BRANCH_OPTIONS = {
+  ...BASE_OPTIONS,
+  layout: { hierarchical: { direction: "LR", sortMethod: "directed", levelSeparation: 160, nodeSpacing: 45 } },
+  physics: {
+    solver: "hierarchicalRepulsion",
+    hierarchicalRepulsion: { nodeDistance: 70, springLength: 120, springConstant: 0.12, damping: 0.3 },
+    stabilization: { iterations: 200 },
+  },
+};
+
+// Вид графа: контейнер, настройки и его собственные данные vis
+function createGraphView(el, options) {
+  return { el, options, network: null, nodes: null, edges: null, tasks: new Map(),
+           depths: new Map(), baseColors: new Map(),
+           glowNow: new Map(), glowAnim: new Map(), glowStart: 0, glowFrame: null,
+           zoom: { target: null, anchorDom: null, anchorCanvas: null, frame: null }, needsFit: true, animation: 0 };
+}
+
+const graphView = createGraphView(document.getElementById("graph"), GRAPH_OPTIONS);
+const branchView = createGraphView(document.getElementById("branch-graph"), BRANCH_OPTIONS);
+
+// Создать сеть vis при первом показе вида (библиотека грузится только сейчас)
+async function ensureNetwork(view) {
+  if (view.network) return;
+  await loadAsset("/static/vendor/vis-network/vis-network.min.js");
+  view.nodes = new vis.DataSet();
+  view.edges = new vis.DataSet();
+  view.network = new vis.Network(view.el, { nodes: view.nodes, edges: view.edges }, view.options);
+  view.network.on("click", (params) => onGraphClick(view, params));
+  view.network.on("dragStart", closeGraphMenu);
+  view.network.on("zoom", closeGraphMenu);
+  view.network.on("hoverNode", ({ node }) => glowBranch(view, node));
+  view.network.on("blurNode", () => glowBranch(view, null));
+  view.el.addEventListener("wheel", (event) => onWheel(view, event), { passive: false, capture: true });
+  view.el.addEventListener("gesturestart", (event) => onGesture(view, event, true));
+  view.el.addEventListener("gesturechange", (event) => onGesture(view, event, false));
+}
+
+// Точка курсора внутри графа
+function pointerIn(view, event) {
+  const rect = view.el.getBoundingClientRect();
+  return { x: event.clientX - rect.left, y: event.clientY - rect.top };
+}
+
+// Колесо/тачпад: щипок (приходит с ctrlKey) — плавный зум к курсору; два пальца — сдвиг
+function onWheel(view, event) {
+  event.preventDefault();
+  event.stopPropagation();
+  closeGraphMenu();
+  if (event.ctrlKey || event.metaKey) {
+    const factor = Math.exp(-event.deltaY * ZOOM_SENSITIVITY);
+    zoomTo(view, (view.zoom.target ?? view.network.getScale()) * factor, pointerIn(view, event));
+    return;
+  }
+  stopZoom(view);
+  const scale = view.network.getScale();
+  const pos = view.network.getViewPosition();
+  view.network.moveTo({ position: { x: pos.x + event.deltaX / scale, y: pos.y + event.deltaY / scale } });
+}
+
+// Safari: щипок приходит отдельными gesture-событиями с готовым множителем scale
+function onGesture(view, event, start) {
+  event.preventDefault();
+  if (start) view.zoom.gestureBase = view.network.getScale();
+  zoomTo(view, view.zoom.gestureBase * event.scale, pointerIn(view, event));
+}
+
+// Задать целевой масштаб и точку, которая должна остаться под курсором
+function zoomTo(view, target, anchorDom) {
+  view.zoom.target = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, target));
+  view.zoom.anchorDom = anchorDom;
+  view.zoom.anchorCanvas = view.network.DOMtoCanvas(anchorDom);
+  if (!view.zoom.frame) view.zoom.frame = requestAnimationFrame(() => zoomStep(view));
+}
+
+// Кадр зума: масштаб догоняет цель на четверть разницы, точка под курсором стоит на месте
+function zoomStep(view) {
+  const { target, anchorDom, anchorCanvas } = view.zoom;
+  const current = view.network.getScale();
+  const done = Math.abs(target - current) / target < 0.002;
+  const scale = done ? target : current + (target - current) * ZOOM_EASE;
+  const center = { x: view.el.clientWidth / 2, y: view.el.clientHeight / 2 };
+  view.network.moveTo({
+    scale,
+    position: { x: anchorCanvas.x - (anchorDom.x - center.x) / scale,
+                y: anchorCanvas.y - (anchorDom.y - center.y) / scale },
+  });
+  if (done) stopZoom(view);
+  else view.zoom.frame = requestAnimationFrame(() => zoomStep(view));
+}
+
+// Остановить зум (например, когда начался сдвиг)
+function stopZoom(view) {
+  if (view.zoom.frame) cancelAnimationFrame(view.zoom.frame);
+  view.zoom.frame = null;
+  view.zoom.target = null;
+}
+
+// Смешать два цвета #rrggbb: t=0 — первый, t=1 — второй
+function mixColor(a, b, t) {
+  const parse = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+  const [x, y] = [parse(a), parse(b)];
+  return "#" + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, "0")).join("");
+}
+
+// Цвет точки целиком: обычный, при наведении и при выделении — один и тот же
+function solidColor(color) {
+  return { background: color, border: color, hover: { background: color, border: color },
+           highlight: { background: color, border: cssVar("--fill") } };
+}
+
+// Подсветка ветки: наведённый узел зелёный на 100%, дети на 20%, дальше 8, 5, 2, 1; остальное серое как было
+function glowBranch(view, rootId) {
+  if (!view.network) return;
+  const target = new Map();
+  const levels = new Map();
+  const walk = (task, level) => {
+    if (!view.tasks.has(task.id)) return;
+    target.set(task.id, GLOW[Math.min(level, GLOW.length - 1)]);
+    levels.set(task.id, level);
+    task.children.forEach((child) => walk(child, level + 1));
+  };
+  const root = rootId === null ? null : view.tasks.get(rootId);
+  if (root) walk(root, 0);
+
+  // Каждый узел плавно идёт от текущей зелёности к новой; в ветке — с задержкой по уровню, покинутые гаснут сразу
+  view.glowAnim = new Map();
+  for (const id of new Set([...view.glowNow.keys(), ...target.keys()])) {
+    const delay = levels.has(id) ? levels.get(id) * GLOW_LEVEL_DELAY : 0;
+    view.glowAnim.set(id, { from: view.glowNow.get(id) ?? 0, to: target.get(id) ?? 0, delay });
+  }
+  view.glowStart = performance.now();
+  if (!view.glowFrame) view.glowFrame = requestAnimationFrame(() => glowStep(view));
+}
+
+// Один кадр перехода цвета: у каждого узла свой старт (задержка), плавное замедление к концу (ease-out)
+function glowStep(view) {
+  const elapsed = performance.now() - view.glowStart;
+  const moss = cssVar("--moss");
+  const updates = [];
+  let running = false;
+  for (const [id, { from, to, delay }] of view.glowAnim) {
+    const p = Math.min(1, Math.max(0, (elapsed - delay) / GLOW_MS));
+    if (p < 1) running = true;
+    const t = from + (to - from) * (1 - (1 - p) ** 3);
+    if (t > 0) view.glowNow.set(id, t); else view.glowNow.delete(id);
+    const base = view.baseColors.get(id);
+    if (base && view.nodes.get(id)) updates.push({ id, color: solidColor(mixColor(base, moss, t)) });
+  }
+  view.nodes.update(updates);
+  view.glowFrame = running ? requestAnimationFrame(() => glowStep(view)) : null;
+}
+
+// Какие узлы видны от стартовых: законченные — если включены везде или в ветке; свёрнутые — без детей
+function visibleTasks(starts) {
+  const result = [];
+  const walk = (task, depth, parentId, showDone, maxW) => {
+    showDone = showDone || graphShowDoneEl.checked || branchShowDone.has(task.id);
+    if (task.status === "done" && !showDone) return;
+    result.push({ task, depth, parentId, maxW });
+    if (graphCollapsed.has(task.id)) return;
+    for (const child of task.children) walk(child, depth + 1, task.id, showDone, maxW);
+  };
+  for (const s of starts) walk(s.task, s.depth, null, false, s.maxW);
+  return result;
+}
+
+// Найти задачу во всех деревьях: сама задача, её глубина и вес самого тяжёлого в milestone
+function findTask(trees, id) {
+  for (const tree of trees) {
+    const maxW = maxWeight(tree);
+    const stack = [[tree, 0]];
+    while (stack.length) {
+      const [task, depth] = stack.pop();
+      if (task.id === id) return { task, depth, maxW };
+      for (const child of task.children) stack.push([child, depth + 1]);
+    }
+  }
+  return null;
+}
+
+// Путь от milestone до задачи: список задач
+function findPath(trees, id) {
+  const walk = (task, path) => {
+    const next = [...path, task];
+    if (task.id === id) return next;
+    for (const child of task.children) {
+      const found = walk(child, next);
+      if (found) return found;
+    }
+    return null;
+  };
+  for (const tree of trees) {
+    const found = walk(tree, []);
+    if (found) return found;
+  }
+  return null;
+}
+
+// «Масса» milestone: каждая задача внутри добавляет 0.5^(глубина-1) — дети 1, внуки 0.5, дальше меньше
+function milestoneMass(task, depth = 1) {
+  return task.children.reduce((sum, child) => sum + 0.5 ** (depth - 1) + milestoneMass(child, depth + 1), 0);
+}
+
+// Размер milestone: базовый 10, растёт как корень из массы
+function milestoneSize(task) {
+  return 10 + 3 * Math.sqrt(milestoneMass(task));
+}
+
+// Узел vis: светло-серый milestone, серые задачи, тёмно-зелёные законченные, размер по весу; у свёрнутых — «+N»
+function toVisNode({ task, depth, maxW }) {
+  const look = nodeLook(task, depth, maxW);
+  const hidden = graphCollapsed.has(task.id) ? countNodes(task) - 1 : 0;
+  return {
+    id: task.id,
+    label: hidden ? `${task.title} (+${hidden})` : task.title,
+    size: look.root ? milestoneSize(task) : 3 + 7 * look.k,
+    color: solidColor(look.color),
+    font: { color: cssVar("--muted") },
+  };
+}
+
+// Связь с родителем: к законченной задаче — бледный пунктир
+function toVisEdge({ task, parentId }) {
+  const done = task.status === "done";
+  return {
+    id: `${parentId}-${task.id}`,
+    from: parentId,
+    to: task.id,
+    dashes: done,
+    color: { color: cssVar("--edge"), opacity: done ? 0.4 : 1,
+             hover: cssVar("--fill"), highlight: cssVar("--fill") },
+  };
+}
+
+// Посчитать новый состав вида и запомнить его задачи
+function computeView(view, starts) {
+  const visible = visibleTasks(starts);
+  view.tasks = new Map(visible.map((item) => [item.task.id, item.task]));
+  const nodes = visible.map(toVisNode);
+  view.baseColors = new Map(nodes.map((n) => [n.id, n.color.background]));
+  view.glowNow = new Map();
+  view.glowAnim = new Map();
+  const edges = visible.filter((item) => item.parentId !== null).map(toVisEdge);
+  return { visible, nodes, edges };
+}
+
+// Привести DataSet к нужному составу: лишнее убрать, остальное обновить (позиции сохраняются)
+function syncData(data, items) {
+  const ids = new Set(items.map((item) => item.id));
+  data.remove(data.getIds().filter((id) => !ids.has(id)));
+  data.update(items);
+}
+
+// Перерисовать вид сразу; при первом наполнении — вписать в экран
+function updateView(view, starts) {
+  if (!view.network) return;
+  view.animation++;
+  const { visible, nodes, edges } = computeView(view, starts);
+  view.depths = new Map(visible.map((item) => [item.task.id, item.depth]));
+  syncData(view.nodes, nodes);
+  syncData(view.edges, edges);
+  if (view.needsFit && visible.length) {
+    view.needsFit = false;
+    view.network.once("stabilized", () => view.network.fit({ animation: { duration: 300 } }));
+  }
+}
+
+// Разложить id по уровням: { глубина: [id, ...] } → массив групп в нужном порядке
+function groupByDepth(ids, depthOf, deepestFirst) {
+  const groups = new Map();
+  for (const id of ids) {
+    const depth = depthOf(id) ?? 0;
+    if (!groups.has(depth)) groups.set(depth, []);
+    groups.get(depth).push(id);
+  }
+  return [...groups.keys()].sort((a, b) => (deepestFirst ? b - a : a - b)).map((d) => groups.get(d));
+}
+
+// Перерисовать вид волной по уровням: исчезают с самых глубоких, появляются от родителя наружу
+function updateViewAnimated(view, starts) {
+  if (!view.network) return;
+  const run = ++view.animation;
+  const oldDepths = view.depths;
+  const { visible, nodes, edges } = computeView(view, starts);
+  view.depths = new Map(visible.map((item) => [item.task.id, item.depth]));
+
+  const current = new Set(view.nodes.getIds());
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const edgeTo = new Map(edges.map((e) => [e.to, e]));
+  const parentOf = new Map(visible.map((item) => [item.task.id, item.parentId]));
+  view.nodes.update(nodes.filter((n) => current.has(n.id)));
+
+  // Уровень исчезает целиком: сначала связи, потом точки
+  const removeLevel = (ids) => () => {
+    const gone = new Set(ids);
+    view.edges.remove(view.edges.getIds({ filter: (e) => gone.has(e.to) || gone.has(e.from) }));
+    view.nodes.remove(ids);
+  };
+  // Уровень появляется целиком, каждая точка — в позиции своего родителя
+  const addLevel = (ids) => () => {
+    view.nodes.add(ids.map((id) => {
+      const parentId = parentOf.get(id);
+      const at = parentId !== null && view.nodes.get(parentId) ? view.network.getPosition(parentId) : {};
+      return { ...byId.get(id), ...at };
+    }));
+    view.edges.add(ids.filter((id) => edgeTo.has(id)).map((id) => edgeTo.get(id)));
+  };
+
+  const toRemove = [...current].filter((id) => !byId.has(id));
+  const toAdd = visible.filter((item) => !current.has(item.task.id)).map((item) => item.task.id);
+  const steps = [
+    ...groupByDepth(toRemove, (id) => oldDepths.get(id), true).map(removeLevel),
+    ...groupByDepth(toAdd, (id) => view.depths.get(id), false).map(addLevel),
+  ];
+  steps.forEach((step, i) => setTimeout(() => { if (view.animation === run) step(); }, i * LEVEL_MS));
+}
+
+// Старты общего графа: все milestones или один выбранный
+function graphStarts(trees) {
+  return trees
+    .filter((tree) => graphFilterId === null || tree.id === graphFilterId)
+    .map((tree) => ({ task: tree, depth: 0, maxW: maxWeight(tree) }));
+}
+
+// Старт страницы ветки: выбранный узел
+function branchStarts(trees) {
+  const found = findTask(trees, branchRootId);
+  return found ? [found] : [];
+}
+
+// Хлебные крошки: «Граф › Milestone › … › Ветка», каждая часть — ссылка на свой уровень
+function renderBreadcrumbs(trees) {
+  const path = findPath(trees, branchRootId);
+  const link = (text, href) => {
+    const a = el("a", "", text);
+    a.href = href;
+    return a;
+  };
+  const parts = [link("Граф", "#/graph")];
+  if (!path) parts.push(el("span", "current", "Ветка не найдена"));
+  else path.forEach((task, i) => parts.push(i === path.length - 1
+    ? el("span", "current", task.title)
+    : link(task.title, `#/branch/${task.id}`)));
+  breadcrumbsEl.replaceChildren(...parts.flatMap((part, i) => i ? [el("span", "sep", "›"), part] : [part]));
+}
+
+// Текущий видимый граф: общий или страница ветки
+function activeView() {
+  return document.body.dataset.view === "branch" ? branchView : graphView;
+}
+
+// Пункт панели: точка, название, процент; клик — показать на графе только его
+function milestoneItem(title, percent, id) {
+  const item = el("li");
+  const selected = document.body.dataset.view === "graph" && graphFilterId === id;
+  item.classList.toggle("selected", selected);
+  item.append(el("span", "dot"), el("span", "", title), el("span", "pct", percent));
+  item.addEventListener("click", () => { location.hash = id === null ? "#/graph" : `#/graph/${id}`; });
+  return item;
+}
+
+// Список milestones в панели: «Все» и каждый; наведение выделяет ветку, «↗» — показать отдельно
+function renderMilestones(trees) {
+  const all = milestoneItem("Все", "", null);
+  all.querySelector(".dot").classList.add("all");
+  const items = trees.map((tree) => {
+    const item = milestoneItem(tree.title, formatPercent(tree.percent), tree.id);
+    const open = el("button", "separate", "↗");
+    open.title = "Показать отдельно";
+    open.addEventListener("click", (event) => {
+      event.stopPropagation();
+      location.hash = `#/branch/${tree.id}`;
+    });
+    item.append(open);
+    item.addEventListener("mouseenter", () => glowBranch(activeView(), tree.id));
+    item.addEventListener("mouseleave", () => glowBranch(activeView(), null));
+    return item;
+  });
+  milestoneListEl.replaceChildren(all, ...items);
+}
+
+// Обновить оба вида и панель
+function refreshGraphs(trees = currentTrees) {
+  updateView(graphView, graphStarts(trees));
+  renderMilestones(trees);
+  if (branchRootId !== null) {
+    updateView(branchView, branchStarts(trees));
+    renderBreadcrumbs(trees);
+  }
+}
+
+// Показать вкладку «Граф»: все milestones (id = null) или один
+async function showGraph(id = null) {
+  try {
+    await ensureNetwork(graphView);
+  } catch (err) {
+    graphView.el.textContent = `Ошибка: ${err.message}`;
+    return;
+  }
+  if (graphFilterId !== id) {
+    graphFilterId = id;
+    graphView.nodes.clear();
+    graphView.edges.clear();
+    graphView.needsFit = true;
+  }
+  refreshGraphs();
+  graphView.network.redraw();
+}
+
+// Показать страницу ветки: узел слева, ветки расходятся вправо
+async function showBranch(id) {
+  try {
+    await ensureNetwork(branchView);
+  } catch (err) {
+    branchView.el.textContent = `Ошибка: ${err.message}`;
+    return;
+  }
+  if (branchRootId !== id) {
+    branchRootId = id;
+    branchView.nodes.clear();
+    branchView.edges.clear();
+    branchView.needsFit = true;
+  }
+  refreshGraphs();
+  branchView.network.redraw();
+}
+
+// Клик: по узлу — меню, по пустому месту — закрыть меню
+function onGraphClick(view, params) {
+  if (!params.nodes.length) return closeGraphMenu();
+  const task = view.tasks.get(params.nodes[0]);
+  if (task) openGraphMenu(view, task, params.pointer.DOM);
+}
+
+// Меню узла: подписи под текущее состояние, позиция у точки клика
+function openGraphMenu(view, task, point) {
+  graphMenuTask = task;
+  graphMenuView = view;
+  const buttons = Object.fromEntries(
+    [...graphMenuEl.querySelectorAll("button")].map((b) => [b.dataset.action, b]));
+  buttons.collapse.textContent = graphCollapsed.has(task.id) ? "Развернуть ветку" : "Свернуть ветку";
+  buttons.collapse.disabled = !task.children.length;
+  buttons["branch-done"].textContent = branchShowDone.has(task.id) ? "Скрыть сделанные" : "Показать сделанные";
+  buttons["branch-done"].disabled = !task.children.length;
+  buttons.separate.disabled = task.id === branchRootId && view === branchView;
+
+  const rect = view.el.getBoundingClientRect();
+  graphMenuEl.hidden = false;
+  const left = Math.min(rect.left + point.x, window.innerWidth - graphMenuEl.offsetWidth - 8);
+  graphMenuEl.style.left = `${Math.max(8, left) + window.scrollX}px`;
+  graphMenuEl.style.top = `${rect.top + point.y + 8 + window.scrollY}px`;
+}
+
+// Закрыть меню узла
+function closeGraphMenu() {
+  graphMenuEl.hidden = true;
+  graphMenuTask = null;
+}
+
+// Переключить id в наборе и сохранить
+function toggleInSet(set, key, id) {
+  if (set.has(id)) set.delete(id); else set.add(id);
+  saveSet(key, set);
+}
+
+// Пункты меню: открыть, свернуть/развернуть (по звену), показать/скрыть сделанные, показать отдельно
+graphMenuEl.addEventListener("click", (event) => {
+  const action = event.target.dataset.action;
+  const task = graphMenuTask;
+  const view = graphMenuView;
+  closeGraphMenu();
+  if (!task || !action) return;
+  if (action === "open") return openEditor(task);
+  if (action === "separate") {
+    location.hash = `#/branch/${task.id}`;
+    return;
+  }
+  if (action === "branch-done") {
+    toggleInSet(branchShowDone, "graphBranchDone", task.id);
+    return refreshGraphs();
+  }
+  toggleInSet(graphCollapsed, "graphCollapsed", task.id);
+  const other = view === graphView ? branchView : graphView;
+  updateViewAnimated(view, view === graphView ? graphStarts(currentTrees) : branchStarts(currentTrees));
+  if (other === graphView || branchRootId !== null) {
+    updateView(other, other === graphView ? graphStarts(currentTrees) : branchStarts(currentTrees));
+  }
+});
+
+// Общий переключатель «Законченные задачи» на графе; помнится в браузере
+try { graphShowDoneEl.checked = localStorage.getItem("graphShowDone") === "true"; } catch {}
+graphShowDoneEl.addEventListener("change", () => {
+  try { localStorage.setItem("graphShowDone", graphShowDoneEl.checked); } catch {}
+  refreshGraphs();
+});
+
+// Панель: открывается при наведении на ⚙; клик закрепляет/открепляет (на телефоне — открыть/закрыть)
+try { panelPinned = localStorage.getItem("panelPinned") === "true"; } catch {}
+panelBodyEl.hidden = !panelPinned;
+graphPanelEl.addEventListener("mouseenter", () => { panelBodyEl.hidden = false; });
+graphPanelEl.addEventListener("mouseleave", () => { if (!panelPinned) panelBodyEl.hidden = true; });
+document.getElementById("panel-toggle").addEventListener("click", () => {
+  panelPinned = !panelPinned;
+  panelBodyEl.hidden = !panelPinned;
+  document.getElementById("panel-toggle").classList.toggle("pinned", panelPinned);
+  try { localStorage.setItem("panelPinned", panelPinned); } catch {}
+});
+document.getElementById("panel-toggle").classList.toggle("pinned", panelPinned);
+
+// Стрелки назад/вперёд — по истории переходов браузера
+document.getElementById("nav-back").addEventListener("click", () => history.back());
+document.getElementById("nav-forward").addEventListener("click", () => history.forward());
+
+treeListeners.push(refreshGraphs);

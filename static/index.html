@@ -5,26 +5,73 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Cairn</title>
   <link rel="stylesheet" href="/static/style.css">
+  <script>
+    // Тема до отрисовки, чтобы не мигало: сохранённая или системная
+    try {
+      document.documentElement.dataset.theme = localStorage.getItem("theme")
+        || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+    } catch {}
+  </script>
 </head>
 <body>
-  <!-- Шапка: вкладки и переключатель закрытых -->
+  <!-- Шапка: вкладки и инструменты текущего вида -->
   <header>
     <nav>
-      <a class="tab active" href="/">Список</a>
+      <button id="nav-back" class="icon-btn" aria-label="Назад">←</button>
+      <button id="nav-forward" class="icon-btn" aria-label="Вперёд">→</button>
+      <a class="tab" href="#/list" data-view="list">Список</a>
+      <a class="tab" href="#/graph" data-view="graph">Граф</a>
     </nav>
     <div class="tools">
-      <label class="toggle">
+      <label class="toggle for-list">
         <input type="checkbox" id="show-done" checked> Закрытые
       </label>
-      <button id="add-mega" class="btn">+ Мегапроект</button>
+      <button id="add-milestone" class="btn for-list">+ Milestone</button>
+      <button id="theme-toggle" class="icon-btn" aria-label="Тема"></button>
     </div>
   </header>
 
-  <!-- Дерево мегапроектов -->
-  <main>
-    <div id="add-mega-slot"></div>
+  <!-- Список: дерево milestones -->
+  <main id="view-list">
+    <div id="add-milestone-slot"></div>
     <div id="tree"></div>
   </main>
+
+  <!-- Граф -->
+  <section id="view-graph">
+    <div id="graph"></div>
+  </section>
+
+  <!-- Страница ветки: узел слева, ветки вправо -->
+  <section id="view-branch">
+    <nav id="breadcrumbs" class="crumbs"></nav>
+    <div id="branch-graph"></div>
+  </section>
+
+  <!-- Панель настроек графа справа, как в Obsidian -->
+  <aside id="graph-panel" class="graph-panel">
+    <button id="panel-toggle" class="panel-toggle" aria-label="Настройки графа">⚙</button>
+    <div id="panel-body" class="panel-body">
+      <details open>
+        <summary>Milestones</summary>
+        <ul id="milestone-list" class="milestone-list"></ul>
+      </details>
+      <details open>
+        <summary>Отображение</summary>
+        <label class="panel-option">
+          <input type="checkbox" id="graph-show-done"> Законченные задачи
+        </label>
+      </details>
+    </div>
+  </aside>
+
+  <!-- Меню узла графа -->
+  <div id="graph-menu" class="menu" hidden>
+    <button data-action="open">Открыть</button>
+    <button data-action="collapse"></button>
+    <button data-action="branch-done"></button>
+    <button data-action="separate">Показать отдельно</button>
+  </div>
 
   <!-- Меню действий задачи (одно на страницу) -->
   <div id="menu" class="menu" hidden>
@@ -50,5 +97,6 @@
 
   <script src="/static/app.js"></script>
   <script src="/static/editor.js"></script>
+  <script src="/static/graph.js"></script>
 </body>
 </html>

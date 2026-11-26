@@ -3,25 +3,25 @@ def test_health(client):
     assert client.get("/api/health").json == {"status": "ok"}
 
 
-# Пустая база — пустой список мегапроектов
-def test_projects_empty(client):
-    assert client.get("/api/projects").json == []
+# Пустая база — пустой список milestones
+def test_milestones_empty(client):
+    assert client.get("/api/milestones").json == []
 
 
-# Каждый мегапроект со своим процентом, без детей
-def test_projects_with_percent(client, insert):
+# Каждый milestone со своим процентом, без детей
+def test_milestones_with_percent(client, insert):
     insert(id=1, title="Мега A")
     insert(id=2, parent_id=1, title="a", story_points=3, status="done")
     insert(id=3, parent_id=1, title="b", story_points=5)
     insert(id=10, title="Мега B")
-    data = client.get("/api/projects").json
+    data = client.get("/api/milestones").json
     assert [p["title"] for p in data] == ["Мега A", "Мега B"]
     assert data[0]["percent"] == 37.5
     assert data[1]["percent"] is None
     assert "children" not in data[0]
 
 
-# Дерево мегапроекта со вложенными детьми
+# Дерево milestone со вложенными детьми
 def test_tree_of_megaproject(client, insert):
     insert(id=1, title="Мега")
     insert(id=2, parent_id=1, title="Проект")
