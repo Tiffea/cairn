@@ -107,10 +107,14 @@
         </label>
         <div class="panel-option">
           Подписи снизу:
-          <span class="stepper">
-            <button id="labels-minus" aria-label="Меньше">−</button>
-            <span id="labels-value"></span>
-            <button id="labels-plus" aria-label="Больше">+</button>
+          <span class="hover-select" id="labels-select">
+            <span class="hover-current" id="labels-value"></span>
+            <span class="hover-menu">
+              <button data-levels="1">1</button>
+              <button data-levels="2">2</button>
+              <button data-levels="3">3</button>
+              <button data-levels="Infinity">все</button>
+            </span>
           </span>
         </div>
       </details>

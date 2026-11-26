@@ -31,7 +31,7 @@ let graphMenuTask = null;
 let graphMenuView = null;
 let graphFilterId = null;
 let panelPinned = false;
-const LABEL_STEPS = [0, 1, 2, 3, 4, 5, Infinity];
+const LABEL_CHOICES = [1, 2, 3, Infinity];
 let labelLevels = Infinity;
 let heights = new Map();
 
@@ -732,24 +732,27 @@ graphShowDoneEl.addEventListener("change", () => {
   refreshGraphs();
 });
 
-// Подписи снизу: показывать названия только у последних N уровней (считая от листьев); помнится в браузере
+// Подписи снизу: показывать названия только у последних N уровней (считая от листьев): 1, 2, 3 или все; помнится
 function renderLabelLevels() {
   document.getElementById("labels-value").textContent = labelLevels === Infinity ? "все" : labelLevels;
+  document.querySelectorAll("#labels-select [data-levels]").forEach((b) => {
+    b.classList.toggle("on", Number(b.dataset.levels) === labelLevels);
+  });
 }
-function stepLabelLevels(delta) {
-  const i = LABEL_STEPS.indexOf(labelLevels);
-  labelLevels = LABEL_STEPS[Math.min(LABEL_STEPS.length - 1, Math.max(0, i + delta))];
+try {
+  const saved = Number(localStorage.getItem("graphLabelLevels"));
+  if (LABEL_CHOICES.includes(saved)) labelLevels = saved;
+} catch {}
+renderLabelLevels();
+// Меню открывается при наведении (CSS); клик по пункту — выбрать
+document.getElementById("labels-select").addEventListener("click", (event) => {
+  const choice = event.target.dataset.levels;
+  if (choice === undefined) return;
+  labelLevels = Number(choice);
   try { localStorage.setItem("graphLabelLevels", labelLevels); } catch {}
   renderLabelLevels();
   refreshGraphs();
-}
-try {
-  const saved = localStorage.getItem("graphLabelLevels");
-  if (saved !== null) labelLevels = saved === "Infinity" ? Infinity : Number(saved);
-} catch {}
-renderLabelLevels();
-document.getElementById("labels-minus").addEventListener("click", () => stepLabelLevels(-1));
-document.getElementById("labels-plus").addEventListener("click", () => stepLabelLevels(1));
+});
 
 // Толщина связей на графе
 function applyEdgeWidth(view) {
