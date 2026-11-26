@@ -78,12 +78,16 @@ def get_tree(task_id: int) -> str:
 
 @server.tool()
 def add_task(title: str, parent_id: int | None = None, story_points: int = 0,
+             done_criteria: str | None = None, priority: bool = False,
              description: str | None = None) -> str:
-    """Добавить задачу. parent_id — куда (без него создаётся новый milestone).
-    story_points — оценка из шкалы 0, 1, 2, 3, 5, 8, 13. description — Markdown, можно с чекбоксами - [ ]."""
-    body = {"title": title, "parent_id": parent_id, "story_points": story_points}
-    if description is not None:
-        body["description"] = description
+    """Добавить задачу. title — конкретная измеримая цель (не «Linux», а «ответить на основные вопросы
+    собеседования по Linux»). done_criteria — когда задача считается сделанной. priority — приоритетная ли.
+    parent_id — куда (без него создаётся новый milestone). story_points — оценка из шкалы 0, 1, 2, 3, 5, 8, 13.
+    description — Markdown, можно с чекбоксами - [ ]."""
+    body = {"title": title, "parent_id": parent_id, "story_points": story_points, "priority": priority}
+    for key, value in (("done_criteria", done_criteria), ("description", description)):
+        if value is not None:
+            body[key] = value
     task = ok(*call("POST", "/tasks", body))
     return f"Создана задача «{task['title']}» (id {task['id']}, {task['story_points']} SP)."
 

@@ -58,3 +58,16 @@ def test_reopens_closed_ancestors(app, client, insert):
     assert status_of(app, 4) == "done"
     assert status_of(app, 5) == "done"
     assert client.get("/api/tasks/3/tree").json["percent"] == 50
+
+
+# «Когда считается сделанной» и приоритет сохраняются; по умолчанию — пусто и 0
+def test_criteria_and_priority(client):
+    plain = client.post("/api/tasks", json={"title": "x"}).json
+    assert (plain["done_criteria"], plain["priority"]) == (None, 0)
+    task = client.post("/api/tasks", json={"title": "Linux", "done_criteria": "отвечаю на 30 вопросов",
+                                           "priority": True}).json
+    assert (task["done_criteria"], task["priority"]) == ("отвечаю на 30 вопросов", 1)
+    assert client.post("/api/tasks", json={"title": "x", "priority": 1}).status_code == 400
+    assert client.post("/api/tasks", json={"title": "x", "done_criteria": 5}).status_code == 400
+    changed = client.patch(f"/api/tasks/{task['id']}", json={"priority": False, "done_criteria": None}).json
+    assert (changed["done_criteria"], changed["priority"]) == (None, 0)

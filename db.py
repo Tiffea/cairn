@@ -22,9 +22,27 @@ def close_db(exc=None):
         db.close()
 
 
+# Колонки, добавленные после первого запуска: (таблица, колонка, определение)
+NEW_COLUMNS = [
+    ("tasks", "done_criteria", "TEXT"),
+    ("tasks", "priority", "INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1))"),
+]
+
+
 # Создать таблицы из schema.sql; существующие не трогает
 def init_db():
-    get_db().executescript(SCHEMA.read_text())
+    db = get_db()
+    db.executescript(SCHEMA.read_text())
+    migrate(db)
+
+
+# Дописать в старую базу колонки, которых в ней ещё нет
+def migrate(db):
+    for table, column, definition in NEW_COLUMNS:
+        existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
+        if column not in existing:
+            db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    db.commit()
 
 
 # Подключить базу к приложению: закрытие после запросов + создание таблиц при старте

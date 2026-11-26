@@ -4,9 +4,11 @@ CREATE TABLE IF NOT EXISTS tasks (
     id            INTEGER PRIMARY KEY,
     parent_id     INTEGER REFERENCES tasks(id) ON DELETE CASCADE,
 
-    -- Название и описание
+    -- Название, описание, когда считается сделанной, приоритет (0/1)
     title         TEXT NOT NULL,
     description   TEXT,
+    done_criteria TEXT,
+    priority      INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1)),
 
     -- Вес: оценка и поправка по факту, только значения шкалы
     story_points  INTEGER NOT NULL DEFAULT 0

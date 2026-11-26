@@ -1,6 +1,6 @@
 from collections import defaultdict
 
-FIELDS = ("id", "parent_id", "title", "description", "story_points",
+FIELDS = ("id", "parent_id", "title", "description", "done_criteria", "priority", "story_points",
           "actual_points", "status", "position", "created_at", "done_at")
 
 

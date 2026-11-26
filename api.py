@@ -33,6 +33,16 @@ def bad_request(message):
     return {"error": message}, 400
 
 
+# Проверка «когда считается сделанной» (строка или null) и приоритета (true/false)
+def check_criteria_and_priority(data):
+    criteria = data.get("done_criteria")
+    if criteria is not None and not isinstance(criteria, str):
+        return "done_criteria должен быть строкой"
+    if "priority" in data and not isinstance(data["priority"], bool):
+        return "priority должен быть true или false"
+    return None
+
+
 # Проверка, что сервер жив
 @bp.get("/health")
 def health():
@@ -79,6 +89,9 @@ def create_task():
     if type(story_points) is not int or story_points not in POINTS:
         return bad_request(f"story_points должен быть одним из {POINTS}")
     parent_id = data.get("parent_id")
+    error = check_criteria_and_priority(data)
+    if error:
+        return bad_request(error)
 
     db = get_db()
     if parent_id is not None and not db.execute(
@@ -93,9 +106,10 @@ def create_task():
     # Вставка и открытие закрытых предков — одной транзакцией
     with db:
         cur = db.execute(
-            "INSERT INTO tasks (parent_id, title, description, story_points, position) "
-            "VALUES (?, ?, ?, ?, ?)",
-            (parent_id, title, data.get("description"), story_points, position))
+            "INSERT INTO tasks (parent_id, title, description, done_criteria, priority, story_points, position) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (parent_id, title, data.get("description"), data.get("done_criteria"),
+             int(data.get("priority", False)), story_points, position))
         if parent_id is not None:
             points.reopen_chain(db, parent_id)
 
@@ -160,7 +174,7 @@ def reopen_task(task_id):
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
 
-EDITABLE = ("title", "description", "story_points", "actual_points")
+EDITABLE = ("title", "description", "done_criteria", "priority", "story_points", "actual_points")
 
 
 # Изменить поля задачи; статус меняется только через close/reopen
@@ -186,6 +200,11 @@ def update_task(task_id):
     if "description" in data and data["description"] is not None \
             and not isinstance(data["description"], str):
         return bad_request("description должен быть строкой")
+    error = check_criteria_and_priority(data)
+    if error:
+        return bad_request(error)
+    if "priority" in data:
+        data["priority"] = int(data["priority"])
     if "story_points" in data:
         sp = data["story_points"]
         if type(sp) is not int or sp not in POINTS:
