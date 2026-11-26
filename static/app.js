@@ -180,6 +180,13 @@ function renderPointsBadge(task) {
   return badge;
 }
 
+// Чек-лист в описании (Markdown «- [ ]» / «- [x]»): сколько отмечено из скольких; меньше двух пунктов — null
+function countChecklist(description) {
+  const items = (description || "").match(/^\s*[-*+]\s+\[[ xX]\]/gm) || [];
+  if (items.length < 2) return null;
+  return { done: items.filter((item) => /\[[xX]\]/.test(item)).length, total: items.length };
+}
+
 // Узел дерева: строка и дети рекурсивно; maxW — самый большой вес в milestone
 function renderNode(task, depth, maxW = maxWeight(task)) {
   const node = el("div", `node ${levelClass(depth)}`);
@@ -194,16 +201,25 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   const fill = el("div", "fill");
   fill.style.width = `${task.percent ?? 0}%`;
   bar.append(fill);
-  // Шкала только у узлов с двумя и более детьми; у остальных место остаётся пустым
-  if (task.children.length < 2) bar.classList.add("bar-off");
+  // Шкала только у узлов с двумя и более детьми; у остальных место остаётся пустым,
+  // а если в описании 2+ чекбокса — там шкала чек-листа («3/5»), на процент задачи она не влияет
+  const checklist = task.children.length < 2 ? countChecklist(task.description) : null;
+  if (checklist) {
+    bar.classList.add("bar-checklist");
+    fill.style.width = `${(checklist.done / checklist.total) * 100}%`;
+    bar.title = `Чек-лист в описании: ${checklist.done} из ${checklist.total}`;
+  } else if (task.children.length < 2) {
+    bar.classList.add("bar-off");
+  }
   const title = el("span", "title", task.title);
   title.addEventListener("click", () => openEditor(task));
   const titleCell = el("span", "title-cell");
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
   // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
-  const percent = el("span", "percent", formatPercent(task.percent));
-  if (task.children.length === 0) percent.classList.add("pct-off");
+  const percent = el("span", "percent", checklist ? `${checklist.done}/${checklist.total}` : formatPercent(task.percent));
+  if (checklist) percent.classList.add("pct-checklist");
+  else if (task.children.length === 0) percent.classList.add("pct-off");
   row.append(renderArrow(task, node), renderCheck(task), titleCell,
              bar, percent, renderMore(task));
   node.append(row);
