@@ -436,6 +436,29 @@ document.addEventListener("click", (event) => {
   if (!menuEl.hidden && !menuEl.contains(event.target)) closeMenu();
 });
 
+// «Удалить все данные»: подтверждение словом, затем удаление на сервере и сброс состояния вида в браузере
+document.getElementById("reset-all").addEventListener("click", async () => {
+  const answer = prompt(
+    "Это удалит ВСЕ milestones, задачи, награды и историю баллов.\n" +
+    "Вернуть можно только из бэкапа.\n\nЧтобы подтвердить, напиши: удалить");
+  if (answer === null) return;
+  if (answer.trim().toLowerCase() !== "удалить") {
+    alert("Не удалено: нужно написать слово «удалить».");
+    return;
+  }
+  try {
+    await api("/reset", { method: "POST", body: { confirm: "удалить" } });
+  } catch (err) {
+    alert(err.message);
+    return;
+  }
+  for (const key of ["history", "collapsed", "graphCollapsed", "graphBranchDone"]) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+  location.hash = "#/list";
+  location.reload();
+});
+
 // Кнопка «+ Задача» в шапке — мастер создания
 document.getElementById("add-task").addEventListener("click", () => openWizard());
 

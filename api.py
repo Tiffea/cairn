@@ -49,6 +49,22 @@ def health():
     return {"status": "ok"}
 
 
+# Удалить все данные: задачи, награды, историю баллов. Только с подтверждением {"confirm": "удалить"}
+@bp.post("/reset")
+def reset_all():
+    data = request.get_json(silent=True) or {}
+    if data.get("confirm") != "удалить":
+        return bad_request('для удаления всех данных пришли {"confirm": "удалить"}')
+    db = get_db()
+    counts = {table: db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+              for table in ("tasks", "rewards", "points")}
+    with db:
+        db.execute("DELETE FROM points")
+        db.execute("DELETE FROM rewards")
+        db.execute("DELETE FROM tasks")
+    return {"deleted": counts}
+
+
 # Список milestones с процентами (без детей)
 @bp.get("/milestones")
 def list_milestones():
