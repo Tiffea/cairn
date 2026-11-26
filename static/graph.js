@@ -10,6 +10,9 @@ const GLOW = [1, 0.2, 0.08, 0.05, 0.02, 0.01];
 const GLOW_MS = 250;
 const BREATH_SPEED = 0.0004;
 const BREATH_FORCE = 0.022;
+const FAN_RADIUS = 55;
+const SETTLE_MAX_VELOCITY = 0.35;
+const SETTLE_MS = 4000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let breathing = !reducedMotion;
 let prevStatus = null;
@@ -320,12 +323,51 @@ function syncData(data, items) {
 // Новые узлы ставим в точку родителя — вырастают из него, а не появляются где попало
 function placeNewNearParents(view, visible, nodes) {
   const parentOf = new Map(visible.map((item) => [item.task.id, item.parentId]));
-  for (const node of nodes) {
-    const parentId = parentOf.get(node.id);
-    if (!view.nodes.get(node.id) && parentId !== null && view.nodes.get(parentId)) {
-      Object.assign(node, view.network.getPosition(parentId));
-    }
+  const fresh = nodes.filter((node) => !view.nodes.get(node.id));
+  for (const [id, at] of fanPositions(view, fresh.map((n) => n.id), parentOf)) {
+    Object.assign(fresh.find((n) => n.id === id), at);
   }
+  if (fresh.length && !view.needsFit) settleSlowly(view);
+}
+
+// Где поставить новые узлы: веером рядом с родителем, на длине связи, в сторону «от дедушки»
+function fanPositions(view, ids, parentOf) {
+  const byParent = new Map();
+  for (const id of ids) {
+    const parentId = parentOf.get(id);
+    if (parentId == null || !view.nodes.get(parentId)) continue;
+    if (!byParent.has(parentId)) byParent.set(parentId, []);
+    byParent.get(parentId).push(id);
+  }
+  const result = new Map();
+  for (const [parentId, kids] of byParent) {
+    const p = view.network.getPosition(parentId);
+    const grand = parentOf.get(parentId);
+    const g = grand != null && view.nodes.get(grand) ? view.network.getPosition(grand) : null;
+    const base = g ? Math.atan2(p.y - g.y, p.x - g.x) : Math.random() * Math.PI * 2;
+    const spread = Math.min(2.4, 0.45 * kids.length);
+    kids.forEach((id, k) => {
+      const angle = base + (kids.length > 1 ? (k / (kids.length - 1) - 0.5) * spread : 0);
+      result.set(id, { x: p.x + Math.cos(angle) * FAN_RADIUS, y: p.y + Math.sin(angle) * FAN_RADIUS });
+    });
+  }
+  return result;
+}
+
+// Пока новые узлы встают на место — скорость всех узлов ограничена: доплывают медленно, без рывка
+function settleSlowly(view) {
+  clearTimeout(view.settleTimer);
+  let limit = SETTLE_MAX_VELOCITY;
+  // minVelocity опускаем ниже предела, иначе физика сочтёт граф успокоившимся и заморозит узлы
+  view.network.setOptions({ physics: { maxVelocity: limit, minVelocity: 0.02 } });
+  // Через SETTLE_MS предел плавно растёт обратно до обычного — без рывка в момент снятия
+  const relax = () => {
+    limit = Math.min(50, limit * 1.35);
+    view.network.setOptions({ physics: { maxVelocity: limit } });
+    if (limit < 50) view.settleTimer = setTimeout(relax, 150);
+    else view.network.setOptions({ physics: { minVelocity: 0.75 } });
+  };
+  view.settleTimer = setTimeout(relax, SETTLE_MS);
 }
 
 // Перерисовать вид сразу; при первом наполнении — вписать в экран
@@ -376,11 +418,9 @@ function updateViewAnimated(view, starts) {
   };
   // Уровень появляется целиком, каждая точка — в позиции своего родителя
   const addLevel = (ids) => () => {
-    view.nodes.add(ids.map((id) => {
-      const parentId = parentOf.get(id);
-      const at = parentId !== null && view.nodes.get(parentId) ? view.network.getPosition(parentId) : {};
-      return { ...byId.get(id), ...at };
-    }));
+    const fan = fanPositions(view, ids, parentOf);
+    view.nodes.add(ids.map((id) => ({ ...byId.get(id), ...(fan.get(id) ?? {}) })));
+    settleSlowly(view);
     view.edges.add(ids.filter((id) => edgeTo.has(id)).map((id) => edgeTo.get(id)));
   };
 
