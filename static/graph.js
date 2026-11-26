@@ -70,6 +70,9 @@ async function ensureNetwork(view) {
   view.edges = new vis.DataSet();
   view.network = new vis.Network(view.el, { nodes: view.nodes, edges: view.edges }, view.options);
   view.network.on("click", (params) => onGraphClick(view, params));
+  view.network.on("doubleClick", (params) => {
+    if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
+  });
   view.network.on("dragStart", closeGraphMenu);
   view.network.on("zoom", closeGraphMenu);
   view.network.on("hoverNode", ({ node }) => glowBranch(view, node));
