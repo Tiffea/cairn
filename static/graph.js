@@ -733,26 +733,18 @@ graphShowDoneEl.addEventListener("change", () => {
 });
 
 // Подписи снизу: показывать названия только у последних N уровней (считая от листьев): 1, 2, 3 или все; помнится
-function renderLabelLevels() {
-  document.getElementById("labels-value").textContent = labelLevels === Infinity ? "все" : labelLevels;
-  document.querySelectorAll("#labels-select [data-levels]").forEach((b) => {
-    b.classList.toggle("on", Number(b.dataset.levels) === labelLevels);
-  });
-}
 try {
   const saved = Number(localStorage.getItem("graphLabelLevels"));
   if (LABEL_CHOICES.includes(saved)) labelLevels = saved;
 } catch {}
-renderLabelLevels();
-// Меню открывается при наведении (CSS); клик по пункту — выбрать
-document.getElementById("labels-select").addEventListener("click", (event) => {
-  const choice = event.target.dataset.levels;
-  if (choice === undefined) return;
-  labelLevels = Number(choice);
-  try { localStorage.setItem("graphLabelLevels", labelLevels); } catch {}
-  renderLabelLevels();
-  refreshGraphs();
-});
+// Ряд кнопок 1 · 2 · 3 · все под «Вложенность» — всегда виден
+const labelsPicker = createSegmented(document.getElementById("labels-seg"),
+  LABEL_CHOICES.map((v) => ({ value: v, label: v === Infinity ? "все" : String(v) })), (value) => {
+    labelLevels = value;
+    try { localStorage.setItem("graphLabelLevels", labelLevels); } catch {}
+    refreshGraphs();
+  });
+labelsPicker.set(labelLevels);
 
 // Толщина связей на графе
 function applyEdgeWidth(view) {
