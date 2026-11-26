@@ -1,6 +1,5 @@
 const treeEl = document.getElementById("tree");
 const showDoneEl = document.getElementById("show-done");
-const menuEl = document.getElementById("menu");
 const POINTS = [0, 1, 2, 3, 5, 8, 13];
 const collapsed = new Set(loadSet("collapsed"));
 const treeListeners = [];
@@ -9,7 +8,6 @@ let listFocusId = null;
 const themeListeners = [];
 let currentTrees = [];
 let pointsById = new Map();
-let menuTask = null;
 
 // Запрос к API; ошибка — исключение с текстом и кодом ответа
 async function api(path, options = {}) {
@@ -162,14 +160,12 @@ function renderCheck(task) {
   return check;
 }
 
-// Кнопка «⋯»: открыть меню действий под ней
-function renderMore(task) {
-  const more = el("button", "more", "⋯");
-  more.addEventListener("click", (event) => {
-    event.stopPropagation();
-    openMenu(task, more);
-  });
-  return more;
+// Кнопка «✕»: удалить задачу (с подтверждением), видна при наведении на строку
+function renderDelete(task) {
+  const button = el("button", "row-delete", "✕");
+  button.title = "Удалить";
+  button.addEventListener("click", () => deleteTask(task));
+  return button;
 }
 
 // Значок копилки у milestone: баланс; клик — панель наград
@@ -223,7 +219,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
   row.append(renderArrow(task, node), renderCheck(task), titleCell,
-             bar, percent, renderAddSub(task), renderMore(task));
+             bar, percent, renderAddSub(task), renderDelete(task));
   node.append(row);
 
   const children = el("div", "children");
@@ -356,7 +352,6 @@ function route() {
   section.classList.remove("view-enter");
   void section.offsetWidth;
   section.classList.add("view-enter");
-  closeMenu();
   closeGraphMenu();
   if (view === "graph") showGraph(graph[1] ? Number(graph[1]) : null);
   if (focus !== null) recordVisit(focus);
@@ -485,35 +480,6 @@ function renderAddSub(task) {
   button.addEventListener("click", () => openSubInput(task.id));
   return button;
 }
-
-// Меню действий: показать под кнопкой
-function openMenu(task, anchor) {
-  menuTask = task;
-  const rect = anchor.getBoundingClientRect();
-  menuEl.hidden = false;
-  const left = Math.min(rect.right - menuEl.offsetWidth, window.innerWidth - menuEl.offsetWidth - 8);
-  menuEl.style.left = `${Math.max(8, left + window.scrollX)}px`;
-  menuEl.style.top = `${rect.bottom + window.scrollY + 4}px`;
-}
-
-// Закрыть меню
-function closeMenu() {
-  menuEl.hidden = true;
-  menuTask = null;
-}
-
-// Пункт меню: удалить
-menuEl.addEventListener("click", (event) => {
-  const action = event.target.dataset.action;
-  const task = menuTask;
-  closeMenu();
-  if (task && action === "delete") deleteTask(task);
-});
-
-// Клик вне меню закрывает его
-document.addEventListener("click", (event) => {
-  if (!menuEl.hidden && !menuEl.contains(event.target)) closeMenu();
-});
 
 // «Удалить все данные»: подтверждение словом, затем удаление на сервере и сброс состояния вида в браузере
 document.getElementById("reset-all").addEventListener("click", async () => {

@@ -232,11 +232,14 @@ nav { display: flex; align-items: center; }
 .sub-input.persistent:focus-within .sub-plus { color: var(--fill); }
 
 /* Кнопка меню «⋯» */
-.more {
-  border: 0; padding: 0; background: none; color: var(--muted);
-  font-size: 18px; line-height: 1; cursor: pointer;
+/* «✕» удалить: видна при наведении на строку (на телефоне всегда), красная при наведении на неё */
+.row-delete {
+  border: 0; padding: 0; background: none; color: var(--muted); font-size: 13px; line-height: 1;
+  cursor: pointer; opacity: 0; transition: opacity 0.12s;
 }
-.more:hover { color: var(--text); }
+.row:hover .row-delete, .row-delete:focus-visible { opacity: 1; }
+.row-delete:hover { color: var(--danger); }
+@media (hover: none) { .row-delete { opacity: 0.6; } }
 
 /* Стрелка сворачивания и свёрнутая ветка */
 .arrow {
