@@ -13,7 +13,7 @@
   --node: #5f7e97;
   --moss: #addb67;
   --done: #5e8c3c;
-  --priority: #ecc48d;
+  --priority: #d9774b;
   color-scheme: dark;
 }
 
@@ -32,7 +32,7 @@
   --node: #b4bec4;
   --moss: #5a8a1f;
   --done: #2f5a1c;
-  --priority: #b8860b;
+  --priority: #b5532a;
   color-scheme: light;
 }
 
@@ -73,7 +73,6 @@ main { padding: 12px 16px 40px; max-width: 900px; width: 100%; margin: 0 auto; }
 /* Виды: показывать только текущий и его инструменты */
 body:not([data-view="list"]) #view-list,
 body:not([data-view="graph"]) #view-graph,
-body:not([data-view="branch"]) #view-branch,
 body[data-view="list"] .for-graph,
 body:not([data-view="list"]) .for-list { display: none; }
 
@@ -82,17 +81,8 @@ body:not([data-view="list"]) .for-list { display: none; }
 @keyframes view-in { from { opacity: 0; transform: scale(0.98); } }
 
 /* Граф и страница ветки занимают всё место под шапкой */
-#view-graph, #view-branch { flex: 1; position: relative; }
-#graph, #branch-graph { position: absolute; inset: 0; }
-/* Путь на странице ветки: «Граф › Milestone › … › Ветка» */
-.crumbs {
-  position: absolute; top: 12px; left: 16px; right: 60px; z-index: 1;
-  color: var(--muted); font-size: 14px;
-}
-.crumbs a { color: var(--muted); text-decoration: none; }
-.crumbs a:hover { color: var(--text); }
-.crumbs .sep { margin: 0 6px; opacity: 0.6; }
-.crumbs .current { color: var(--text); }
+#view-graph { flex: 1; position: relative; }
+#graph { position: absolute; inset: 0; }
 
 /* Строка ввода новой задачи в шапке; распознанное — выпадает под ней, пока строка в фокусе */
 
@@ -270,9 +260,6 @@ body.hide-done .done { display: none; }
 #editor-body .toastui-editor-ww-container,
 #editor-body .toastui-editor-md-container { background: var(--bg); }
 
-/* Вариант цвета приоритета: ржавый (по умолчанию жёлтый) */
-:root[data-priority="rust"] { --priority: #d9774b; }
-:root[data-priority="rust"][data-theme="light"] { --priority: #b5532a; }
 
 /* Поле «Когда считается сделанной» в редакторе */
 .editor-criteria {
