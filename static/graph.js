@@ -32,6 +32,8 @@ let graphMenuView = null;
 let graphFilterId = null;
 let panelPinned = false;
 const LABEL_CHOICES = [1, 2, 3, Infinity];
+const SHORT_NAME_LENGTH = 20;
+let shortNames = false;
 let labelLevels = Infinity;
 let heights = new Map();
 
@@ -76,8 +78,8 @@ async function ensureNetwork(view) {
   });
   view.network.on("dragStart", closeGraphMenu);
   view.network.on("zoom", closeGraphMenu);
-  view.network.on("hoverNode", ({ node }) => glowBranch(view, node));
-  view.network.on("blurNode", () => glowBranch(view, null));
+  view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
+  view.network.on("blurNode", () => { glowBranch(view, null); showFullName(view, null); });
   view.el.addEventListener("wheel", (event) => onWheel(view, event), { passive: false, capture: true });
   view.el.addEventListener("gesturestart", (event) => onGesture(view, event, true));
   view.el.addEventListener("gesturechange", (event) => onGesture(view, event, false));
@@ -278,13 +280,43 @@ function heightOf(task) {
   return heights.get(task.id);
 }
 
+// Подпись узла: в режиме «сокращённые» длинное название обрезается до SHORT_NAME_LENGTH символов с «…»
+function nodeLabel(task, hidden, full = false) {
+  let title = task.title;
+  if (shortNames && !full && title.length > SHORT_NAME_LENGTH) title = `${title.slice(0, SHORT_NAME_LENGTH).trimEnd()}…`;
+  return hidden ? `${title} (+${hidden})` : title;
+}
+
+// Наведение в режиме «сокращённые»: у узла под мышью — полное название, у остальных — как было
+function showFullName(view, nodeId) {
+  if (!shortNames) return;
+  const updates = [];
+  if (view.fullNameId != null && view.tasks.has(view.fullNameId)) {
+    const task = view.tasks.get(view.fullNameId);
+    const node = view.nodes.get(task.id);
+    if (node && node.label) updates.push({ id: task.id, label: nodeLabel(task, collapsedCount(task)) });
+  }
+  view.fullNameId = nodeId;
+  if (nodeId != null && view.tasks.has(nodeId)) {
+    const task = view.tasks.get(nodeId);
+    const node = view.nodes.get(nodeId);
+    if (node && node.label) updates.push({ id: nodeId, label: nodeLabel(task, collapsedCount(task), true) });
+  }
+  view.nodes.update(updates);
+}
+
+// Сколько задач спрятано в свёрнутой ветке (0 — не свёрнута)
+function collapsedCount(task) {
+  return graphCollapsed.has(task.id) ? countNodes(task) - 1 : 0;
+}
+
 // Узел vis: светло-серый milestone, серые задачи, тёмно-зелёные законченные, размер по весу; у свёрнутых — «+N»
 function toVisNode({ task, depth, maxW }) {
   const look = nodeLook(task, depth, maxW);
   const hidden = graphCollapsed.has(task.id) ? countNodes(task) - 1 : 0;
   return {
     id: task.id,
-    label: heightOf(task) < labelLevels ? (hidden ? `${task.title} (+${hidden})` : task.title) : "",
+    label: heightOf(task) < labelLevels ? nodeLabel(task, hidden) : "",
     size: nodeSize(task, look),
     color: solidColor(look.color),
     font: { color: cssVar("--muted") },
@@ -745,6 +777,16 @@ const labelsPicker = createSegmented(document.getElementById("labels-seg"),
     refreshGraphs();
   });
 labelsPicker.set(labelLevels);
+
+// Названия на графе: полные или сокращённые; помнится в браузере
+try { shortNames = localStorage.getItem("graphShortNames") === "true"; } catch {}
+const namesPicker = createSegmented(document.getElementById("names-seg"),
+  [{ value: false, label: "Полные" }, { value: true, label: "Сокращённые" }], (value) => {
+    shortNames = value;
+    try { localStorage.setItem("graphShortNames", shortNames); } catch {}
+    refreshGraphs();
+  });
+namesPicker.set(shortNames);
 
 // Толщина связей на графе
 function applyEdgeWidth(view) {
