@@ -439,14 +439,16 @@ function makeAddRow(parentId, persistent, parentTitle) {
 // Расставить строки добавления после перерисовки списка и вернуть курсор, если только что создавали
 function placeAddRows() {
   treeEl.querySelectorAll(".sub-input").forEach((form) => form.remove());
+  // Постоянная строка — у верхних узлов и у каждой открытой задачи, у которой уже есть подзадачи
   const roots = [...treeEl.querySelectorAll(":scope > .node")];
-  for (const node of roots) {
+  for (const node of treeEl.querySelectorAll(".node")) {
     const task = findTask(currentTrees, Number(node.dataset.id))?.task;
-    if (task && task.status !== "done") {
+    const isRoot = roots.includes(node);
+    if (task && task.status !== "done" && (isRoot || task.children.length > 0)) {
       node.querySelector(":scope > .children").append(makeAddRow(task.id, true, task.title));
     }
   }
-  if (subInputParentId !== null && !roots.some((n) => Number(n.dataset.id) === subInputParentId)) {
+  if (subInputParentId !== null && !treeEl.querySelector(`.sub-input.persistent[data-parent="${subInputParentId}"]`)) {
     const node = treeEl.querySelector(`.node[data-id="${subInputParentId}"]`);
     if (node) {
       node.classList.remove("collapsed");
