@@ -1,5 +1,6 @@
 const historyListEl = document.getElementById("history-list");
 const HISTORY_SIZE = 20;
+const STABLE_TOP = 3;
 let visits = loadVisits();
 
 // История из браузера: id задач, новые первыми
@@ -7,8 +8,10 @@ function loadVisits() {
   try { return JSON.parse(localStorage.getItem("history")) || []; } catch { return []; }
 }
 
-// Запомнить заход в задачу: поднять наверх, не больше 20
+// Запомнить заход в задачу: поднять наверх, не больше 20. Если задача уже среди трёх последних —
+// порядок не трогаем, чтобы список не прыгал при переходах между ними
 function recordVisit(taskId) {
+  if (visits.slice(0, STABLE_TOP).includes(taskId)) return;
   visits = [taskId, ...visits.filter((id) => id !== taskId)].slice(0, HISTORY_SIZE);
   try { localStorage.setItem("history", JSON.stringify(visits)); } catch {}
   renderHistory();
@@ -21,12 +24,14 @@ function isBig(task) {
 
 // Нарисовать историю; удалённые задачи пропускаются
 function renderHistory() {
-  const items = visits.map((id) => findTask(currentTrees, id)?.task).filter(Boolean).map((task) => {
-    const li = el("li");
-    li.title = task.title;
+  const items = visits.map((id) => findTask(currentTrees, id)).filter(Boolean).map(({ task, depth }) => {
+    const li = el("li", depth === 0 ? "h-milestone" : "");
+    li.title = depth === 0 ? `Milestone: ${task.title}` : task.title;
+    if (depth === 0) li.append(el("span", "h-stone"));
     li.append(el("span", `h-title${task.status === "done" ? " h-done" : ""}`, task.title));
+    if (depth === 0) li.append(el("span", "h-pct", formatPercent(task.percent)));
     if (task.priority) li.append(el("span", "mark priority", "⚑"));
-    if (isBig(task)) {
+    if (depth !== 0 && isBig(task)) {
       const big = el("span", "mark big", "▦");
       big.title = "Большая: больше одного уровня вложенности";
       li.append(big);
