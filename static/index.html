@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Cairn</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+  <!-- Шапка: вкладки и переключатель закрытых -->
+  <header>
+    <nav>
+      <a class="tab active" href="/">Список</a>
+    </nav>
+    <div class="tools">
+      <label class="toggle">
+        <input type="checkbox" id="show-done" checked> Закрытые
+      </label>
+      <button id="add-mega" class="btn">+ Мегапроект</button>
+    </div>
+  </header>
+
+  <!-- Дерево мегапроектов -->
+  <main>
+    <div id="add-mega-slot"></div>
+    <div id="tree"></div>
+  </main>
+
+  <!-- Меню действий задачи (одно на страницу) -->
+  <div id="menu" class="menu" hidden>
+    <button data-action="add">+ Подзадача</button>
+    <button data-action="delete" class="danger">Удалить</button>
+  </div>
+
+  <!-- Редактор задачи: название, вес, описание в Markdown -->
+  <div id="editor" class="editor" hidden>
+    <div class="editor-inner">
+      <div class="editor-bar">
+        <button id="editor-close" class="btn" aria-label="Закрыть">←</button>
+        <span id="editor-status" class="editor-status"></span>
+      </div>
+      <input id="editor-title" class="editor-title" placeholder="Название">
+      <div class="editor-meta">
+        <label>Оценка <select id="editor-sp"></select></label>
+        <label>По факту <select id="editor-ap"></select></label>
+      </div>
+      <div id="editor-body"></div>
+    </div>
+  </div>
+
+  <script src="/static/app.js"></script>
+  <script src="/static/editor.js"></script>
+</body>
+</html>
