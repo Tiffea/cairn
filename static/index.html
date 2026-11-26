@@ -105,7 +105,30 @@
     </div>
   </div>
 
+  <!-- Копилка milestone: баланс, награды, история -->
+  <div id="wallet" class="editor" hidden>
+    <div class="editor-inner">
+      <div class="editor-bar">
+        <button id="wallet-close" class="btn" aria-label="Закрыть">←</button>
+        <span id="wallet-title" class="wallet-title"></span>
+      </div>
+      <div class="wallet-balance"><span id="wallet-balance">0</span> баллов</div>
+
+      <h3 class="wallet-heading">Награды</h3>
+      <ul id="wallet-rewards" class="wallet-rewards"></ul>
+      <form id="wallet-add" class="add-form">
+        <input name="title" placeholder="Новая награда">
+        <input name="cost" type="number" min="1" placeholder="Цена" class="cost-input">
+        <button class="btn">Добавить</button>
+      </form>
+
+      <h3 class="wallet-heading">История</h3>
+      <ul id="wallet-history" class="wallet-history"></ul>
+    </div>
+  </div>
+
   <script src="/static/app.js"></script>
+  <script src="/static/wallet.js"></script>
   <script src="/static/editor.js"></script>
   <script src="/static/graph.js"></script>
 </body>

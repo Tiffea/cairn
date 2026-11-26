@@ -8,6 +8,7 @@ const listCrumbsEl = document.getElementById("list-crumbs");
 let listFocusId = null;
 const themeListeners = [];
 let currentTrees = [];
+let pointsById = new Map();
 let menuTask = null;
 
 // Запрос к API; ошибка — исключение с текстом и кодом ответа
@@ -109,6 +110,14 @@ function renderMore(task) {
   return more;
 }
 
+// Значок копилки у milestone: баланс; клик — панель наград
+function renderPointsBadge(task) {
+  const badge = el("button", "points-badge", `◆ ${pointsById.get(task.id) ?? 0}`);
+  badge.title = "Копилка и награды";
+  badge.addEventListener("click", () => openWallet(task));
+  return badge;
+}
+
 // Узел дерева: строка и дети рекурсивно; maxW — самый большой вес в milestone
 function renderNode(task, depth, maxW = maxWeight(task)) {
   const node = el("div", `node ${levelClass(depth)}`);
@@ -125,7 +134,10 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   bar.append(fill);
   const title = el("span", "title", task.title);
   title.addEventListener("click", () => openEditor(task));
-  row.append(renderArrow(task, node), renderCheck(task), title,
+  const titleCell = el("span", "title-cell");
+  titleCell.append(title);
+  if (depth === 0) titleCell.append(renderPointsBadge(task));
+  row.append(renderArrow(task, node), renderCheck(task), titleCell,
              bar, el("span", "percent", formatPercent(task.percent)), renderMore(task));
   node.append(row);
 
@@ -139,6 +151,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
 async function loadTree() {
   const milestones = await api("/milestones");
   const trees = await Promise.all(milestones.map((p) => api(`/tasks/${p.id}/tree`)));
+  pointsById = new Map(milestones.map((m) => [m.id, m.points]));
   currentTrees = trees;
   renderAll();
 }

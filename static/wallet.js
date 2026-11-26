@@ -1,0 +1,107 @@
+const walletEl = document.getElementById("wallet");
+const walletRewardsEl = document.getElementById("wallet-rewards");
+const walletHistoryEl = document.getElementById("wallet-history");
+const walletAddEl = document.getElementById("wallet-add");
+let walletMilestone = null;
+
+// Дата из базы (UTC) → местное время коротко: «26 нояб., 14:05»
+function formatWhen(utc) {
+  return new Date(utc.replace(" ", "T") + "Z").toLocaleString("ru-RU",
+    { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
+// Подпись строки истории по причине движения
+function historyText(item) {
+  if (item.reason === "task_done") return item.task_title ?? "удалённая задача";
+  if (item.reason === "task_reopened") return `Отмена: ${item.task_title ?? "удалённая задача"}`;
+  return `Награда: ${item.reward_title ?? "удалённая награда"}`;
+}
+
+// Строка награды: название, цена, «Забрать» (или «ещё N»), удалить
+function renderReward(reward, balance) {
+  const li = el("li");
+  const claim = el("button", "btn claim", reward.affordable ? "Забрать" : `ещё ${reward.cost - balance}`);
+  claim.disabled = !reward.affordable;
+  claim.addEventListener("click", () => claimReward(reward));
+  const remove = el("button", "remove", "✕");
+  remove.title = "Удалить награду";
+  remove.addEventListener("click", () => removeReward(reward));
+  li.append(el("span", "", reward.title), el("span", "cost", `${reward.cost} ◆`), claim, remove);
+  return li;
+}
+
+// Строка истории: ±баллы, что это было, когда
+function renderHistoryItem(item) {
+  const li = el("li");
+  const amount = el("span", `amount ${item.amount > 0 ? "plus" : "minus"}`,
+    `${item.amount > 0 ? "+" : "−"}${Math.abs(item.amount)}`);
+  li.append(amount, el("span", "", historyText(item)), el("span", "when", formatWhen(item.created_at)));
+  return li;
+}
+
+// Загрузить баланс, награды и историю milestone и нарисовать
+async function loadWallet() {
+  const id = walletMilestone.id;
+  const [points, rewards] = await Promise.all([api(`/milestones/${id}/points`), api(`/milestones/${id}/rewards`)]);
+  document.getElementById("wallet-balance").textContent = points.balance;
+  walletRewardsEl.replaceChildren(...rewards.map((r) => renderReward(r, points.balance)));
+  if (!rewards.length) walletRewardsEl.append(el("li", "empty-line", "Наград пока нет — добавь первую ниже"));
+  walletHistoryEl.replaceChildren(...points.history.map(renderHistoryItem));
+  if (!points.history.length) walletHistoryEl.append(el("li", "empty-line", "Закрой задачу — здесь появятся баллы"));
+}
+
+// Выполнить действие в копилке, перерисовать её и список (баланс в значке)
+async function walletAct(action) {
+  try {
+    await action();
+  } catch (err) {
+    alert(err.message);
+  }
+  await Promise.all([loadWallet(), loadTree()]);
+}
+
+// Забрать награду после подтверждения
+function claimReward(reward) {
+  if (!confirm(`Забрать «${reward.title}» за ${reward.cost} баллов?`)) return;
+  walletAct(() => api(`/rewards/${reward.id}/claim`, { method: "POST" }));
+}
+
+// Удалить награду после подтверждения
+function removeReward(reward) {
+  if (!confirm(`Удалить награду «${reward.title}»? Прошлые покупки останутся в истории.`)) return;
+  walletAct(() => api(`/rewards/${reward.id}`, { method: "DELETE" }));
+}
+
+// Добавить награду: название и цена
+walletAddEl.addEventListener("submit", (event) => {
+  event.preventDefault();
+  const title = walletAddEl.elements.title.value.trim();
+  const cost = Number(walletAddEl.elements.cost.value);
+  if (!title || !Number.isInteger(cost) || cost <= 0) return;
+  walletAct(async () => {
+    await api(`/milestones/${walletMilestone.id}/rewards`, { method: "POST", body: { title, cost } });
+    walletAddEl.reset();
+  });
+});
+
+// Открыть панель копилки milestone (выезжает справа, как редактор)
+async function openWallet(milestone) {
+  walletMilestone = milestone;
+  document.getElementById("wallet-title").textContent = milestone.title;
+  walletEl.hidden = false;
+  requestAnimationFrame(() => walletEl.classList.add("open"));
+  await loadWallet().catch((err) => alert(err.message));
+}
+
+// Закрыть панель копилки
+function closeWallet() {
+  if (!walletMilestone) return;
+  walletMilestone = null;
+  walletEl.classList.remove("open");
+  walletEl.addEventListener("transitionend", () => { walletEl.hidden = true; }, { once: true });
+}
+
+document.getElementById("wallet-close").addEventListener("click", closeWallet);
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") closeWallet();
+});
