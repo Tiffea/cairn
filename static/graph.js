@@ -448,7 +448,40 @@ function renderMilestones(trees) {
 function refreshGraphs(trees = currentTrees) {
   updateView(graphView, graphStarts(trees));
   renderMilestones(trees);
+  renderCollapsedNote(trees);
 }
+
+// Сколько закрытых задач спрятано внутри свёрнутых веток (при включённых «Законченных»)
+function hiddenDoneCount(trees) {
+  let count = 0;
+  const walk = (task, insideCollapsed, showDone) => {
+    showDone = showDone || graphShowDoneEl.checked || branchShowDone.has(task.id);
+    if (task.status === "done" && insideCollapsed && showDone) count++;
+    const collapsedHere = insideCollapsed || graphCollapsed.has(task.id);
+    task.children.forEach((child) => walk(child, collapsedHere, showDone));
+  };
+  graphStarts(trees).forEach(({ task }) => walk(task, false, false));
+  return count;
+}
+
+// Подсказка в панели: сколько веток свёрнуто и сколько закрытых в них спрятано; «Развернуть все»
+function renderCollapsedNote(trees) {
+  const note = document.getElementById("collapsed-note");
+  const collapsedVisible = [...graphCollapsed].filter((id) => findTask(trees, id)).length;
+  note.hidden = collapsedVisible === 0;
+  if (note.hidden) return;
+  const hidden = hiddenDoneCount(trees);
+  note.querySelector("span").textContent = `Свёрнуто веток: ${collapsedVisible}` +
+    (hidden ? ` · внутри закрытых: ${hidden}` : "");
+}
+
+// Развернуть все свёрнутые ветки графа
+document.getElementById("expand-all").addEventListener("click", () => {
+  graphCollapsed.clear();
+  saveSet("graphCollapsed", graphCollapsed);
+  updateViewAnimated(graphView, graphStarts(currentTrees));
+  renderCollapsedNote(currentTrees);
+});
 
 // Показать вкладку «Граф»: все milestones (id = null) или один
 async function showGraph(id = null) {
@@ -521,6 +554,7 @@ graphMenuEl.addEventListener("click", (event) => {
   }
   toggleInSet(graphCollapsed, "graphCollapsed", task.id);
   updateViewAnimated(view, graphStarts(currentTrees));
+  renderCollapsedNote(currentTrees);
 });
 
 // Общий переключатель «Законченные задачи» на графе; помнится в браузере

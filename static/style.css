@@ -132,6 +132,10 @@ body[data-view="list"] #graph-panel { display: none; }
 .segmented.disabled { opacity: 0.4; }
 .segmented.disabled button { cursor: default; }
 .meta-field { display: flex; align-items: center; gap: 8px; }
+.panel-note { display: flex; flex-wrap: wrap; gap: 4px 8px; padding: 0 6px 6px 30px; font-size: 12px; color: var(--muted); }
+.panel-note[hidden] { display: none; }
+.link-btn { border: 0; background: none; padding: 0; color: var(--fill); cursor: pointer; font-size: 12px; }
+.link-btn:hover { text-decoration: underline; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .stepper button {
   width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
