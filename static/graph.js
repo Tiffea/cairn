@@ -1,6 +1,5 @@
 const graphMenuEl = document.getElementById("graph-menu");
 const graphShowDoneEl = document.getElementById("graph-show-done");
-const breadcrumbsEl = document.getElementById("breadcrumbs");
 const milestoneListEl = document.getElementById("milestone-list");
 const graphPanelEl = document.getElementById("graph-panel");
 const panelBodyEl = document.getElementById("panel-body");
@@ -18,7 +17,6 @@ const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 4;
 let graphMenuTask = null;
 let graphMenuView = null;
-let branchRootId = null;
 let graphFilterId = null;
 let panelPinned = false;
 const LABEL_STEPS = [0, 1, 2, 3, 4, 5, Infinity];
@@ -42,17 +40,6 @@ const GRAPH_OPTIONS = {
   },
 };
 
-// Страница ветки: дерево слева направо, та же упругость
-const BRANCH_OPTIONS = {
-  ...BASE_OPTIONS,
-  layout: { hierarchical: { direction: "LR", sortMethod: "directed", levelSeparation: 160, nodeSpacing: 45 } },
-  physics: {
-    solver: "hierarchicalRepulsion",
-    hierarchicalRepulsion: { nodeDistance: 70, springLength: 120, springConstant: 0.12, damping: 0.3 },
-    stabilization: { iterations: 200 },
-  },
-};
-
 // Вид графа: контейнер, настройки и его собственные данные vis
 function createGraphView(el, options) {
   return { el, options, network: null, nodes: null, edges: null, tasks: new Map(),
@@ -62,7 +49,6 @@ function createGraphView(el, options) {
 }
 
 const graphView = createGraphView(document.getElementById("graph"), GRAPH_OPTIONS);
-const branchView = createGraphView(document.getElementById("branch-graph"), BRANCH_OPTIONS);
 
 // Создать сеть vis при первом показе вида (библиотека грузится только сейчас)
 async function ensureNetwork(view) {
@@ -407,12 +393,6 @@ function graphStarts(trees) {
     .map((tree) => ({ task: tree, depth: 0, maxW: maxWeight(tree) }));
 }
 
-// Старт страницы ветки: выбранный узел
-function branchStarts(trees) {
-  const found = findTask(trees, branchRootId);
-  return found ? [found] : [];
-}
-
 // Хлебные крошки: «Начало › Milestone › … › Узел»; каждая часть — ссылка (href строит hrefFor)
 function crumbs(trees, id, startText, startHref, hrefFor) {
   const path = findPath(trees, id);
@@ -429,14 +409,9 @@ function crumbs(trees, id, startText, startHref, hrefFor) {
   return parts.flatMap((part, i) => i ? [el("span", "sep", "›"), part] : [part]);
 }
 
-// Путь на странице ветки
-function renderBreadcrumbs(trees) {
-  breadcrumbsEl.replaceChildren(...crumbs(trees, branchRootId, "Граф", "#/graph", (id) => `#/branch/${id}`));
-}
-
-// Текущий видимый граф: общий или страница ветки
+// Текущий граф (он один)
 function activeView() {
-  return document.body.dataset.view === "branch" ? branchView : graphView;
+  return graphView;
 }
 
 // Пункт панели: точка, название, процент; клик — показать на графе только его
@@ -469,14 +444,10 @@ function renderMilestones(trees) {
   milestoneListEl.replaceChildren(all, ...items);
 }
 
-// Обновить оба вида и панель
+// Обновить граф и панель
 function refreshGraphs(trees = currentTrees) {
   updateView(graphView, graphStarts(trees));
   renderMilestones(trees);
-  if (branchRootId !== null) {
-    updateView(branchView, branchStarts(trees));
-    renderBreadcrumbs(trees);
-  }
 }
 
 // Показать вкладку «Граф»: все milestones (id = null) или один
@@ -493,24 +464,6 @@ async function showGraph(id = null) {
   }
   refreshGraphs();
   graphView.network.redraw();
-}
-
-// Показать страницу ветки: узел слева, ветки расходятся вправо
-async function showBranch(id) {
-  try {
-    await ensureNetwork(branchView);
-  } catch (err) {
-    branchView.el.textContent = `Ошибка: ${err.message}`;
-    return;
-  }
-  if (branchRootId !== id) {
-    branchRootId = id;
-    branchView.nodes.clear();
-    branchView.edges.clear();
-    branchView.needsFit = true;
-  }
-  refreshGraphs();
-  branchView.network.redraw();
 }
 
 // Клик: по узлу — меню, по пустому месту — закрыть меню
@@ -530,7 +483,6 @@ function openGraphMenu(view, task, point) {
   buttons.collapse.disabled = !task.children.length;
   buttons["branch-done"].textContent = branchShowDone.has(task.id) ? "Скрыть сделанные" : "Показать сделанные";
   buttons["branch-done"].disabled = !task.children.length;
-  buttons.tree.disabled = !task.children.length || (view === branchView && task.id === branchRootId);
 
   const rect = view.el.getBoundingClientRect();
   graphMenuEl.hidden = false;
@@ -551,7 +503,7 @@ function toggleInSet(set, key, id) {
   saveSet(key, set);
 }
 
-// Пункты меню: открыть, свернуть/развернуть, показать/скрыть сделанные, показать отдельно (список), дерево вправо
+// Пункты меню: открыть, свернуть/развернуть, показать/скрыть сделанные, показать отдельно (список)
 graphMenuEl.addEventListener("click", (event) => {
   const action = event.target.dataset.action;
   const task = graphMenuTask;
@@ -563,20 +515,12 @@ graphMenuEl.addEventListener("click", (event) => {
     location.hash = `#/list/${task.id}`;
     return;
   }
-  if (action === "tree") {
-    location.hash = `#/branch/${task.id}`;
-    return;
-  }
   if (action === "branch-done") {
     toggleInSet(branchShowDone, "graphBranchDone", task.id);
     return refreshGraphs();
   }
   toggleInSet(graphCollapsed, "graphCollapsed", task.id);
-  const other = view === graphView ? branchView : graphView;
-  updateViewAnimated(view, view === graphView ? graphStarts(currentTrees) : branchStarts(currentTrees));
-  if (other === graphView || branchRootId !== null) {
-    updateView(other, other === graphView ? graphStarts(currentTrees) : branchStarts(currentTrees));
-  }
+  updateViewAnimated(view, graphStarts(currentTrees));
 });
 
 // Общий переключатель «Законченные задачи» на графе; помнится в браузере
@@ -605,7 +549,7 @@ renderLabelLevels();
 document.getElementById("labels-minus").addEventListener("click", () => stepLabelLevels(-1));
 document.getElementById("labels-plus").addEventListener("click", () => stepLabelLevels(1));
 
-// Толщина связей на обоих графах
+// Толщина связей на графе
 function applyEdgeWidth(view) {
   view.network?.setOptions({ edges: { width: edgeWidth } });
 }
@@ -618,7 +562,6 @@ edgeWidthInput.addEventListener("input", () => {
   edgeWidth = Number(edgeWidthInput.value);
   try { localStorage.setItem("graphEdgeWidth", edgeWidth); } catch {}
   applyEdgeWidth(graphView);
-  applyEdgeWidth(branchView);
 });
 
 // Панель: открывается при наведении на ⚙; клик закрепляет/открепляет (на телефоне — открыть/закрыть)

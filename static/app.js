@@ -309,12 +309,11 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
   applyTheme(theme);
 });
 
-// Переключить вид по адресу (#/list, #/list/<id>, #/graph, #/graph/<id>, #/branch/<id>); «назад» браузера работает сам
+// Переключить вид по адресу (#/list, #/list/<id>, #/graph, #/graph/<id>); «назад» браузера работает сам
 function route() {
-  const branch = location.hash.match(/^#\/branch\/(\d+)$/);
   const graph = location.hash.match(/^#\/graph(?:\/(\d+))?$/);
   const list = location.hash.match(/^#\/list\/(\d+)$/);
-  const view = branch ? "branch" : graph ? "graph" : "list";
+  const view = graph ? "graph" : "list";
   const focus = list ? Number(list[1]) : null;
   if (view === "list" && focus !== listFocusId) {
     listFocusId = focus;
@@ -331,9 +330,7 @@ function route() {
   closeMenu();
   closeGraphMenu();
   if (view === "graph") showGraph(graph[1] ? Number(graph[1]) : null);
-  if (view === "branch") showBranch(Number(branch[1]));
   if (focus !== null) recordVisit(focus);
-  if (branch) recordVisit(Number(branch[1]));
 }
 
 // Выполнить действие и перерисовать; ошибку показать
