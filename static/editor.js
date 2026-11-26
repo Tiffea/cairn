@@ -48,6 +48,7 @@ async function ensureMarkdownEditor() {
     theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
     language: "ru-RU",
     usageStatistics: false,
+    hideModeSwitch: true,
     placeholder: "Описание…",
     toolbarItems: [["heading", "bold", "italic", "strike"], ["task", "ul", "ol"], ["link", "code", "codeblock"]],
   });
