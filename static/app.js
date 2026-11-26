@@ -116,6 +116,7 @@ function createSegmented(container, values, onChange) {
   });
 
   return {
+    element: container,
     get: () => current,
     set: (value) => select(value, false),
     focus: () => (buttons[indexOf(current)] ?? buttons[0]).focus(),
@@ -158,6 +159,18 @@ function renderCheck(task) {
   check.title = task.status === "done" ? "Открыть снова" : "Закрыть";
   check.addEventListener("click", () => toggleDone(task));
   return check;
+}
+
+// Оценка SP прямо в строке (у открытых листьев): ряд 0–13, появляется при наведении, выбор сохраняется сразу
+function renderRowPoints(task) {
+  const cell = el("span", "row-sp");
+  if (task.children.length || task.status === "done") return cell;
+  const picker = createSegmented(el("span"), POINTS.map((p) => ({ value: p, label: String(p) })), (value) => {
+    act(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { story_points: value } }));
+  });
+  picker.set(task.story_points);
+  cell.append(picker.element);
+  return cell;
 }
 
 // Кнопка «✕»: удалить задачу (с подтверждением), видна при наведении на строку
@@ -219,7 +232,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
   row.append(renderArrow(task, node), renderCheck(task), titleCell,
-             bar, percent, renderAddSub(task), renderDelete(task));
+             bar, percent, renderAddSub(task), renderRowPoints(task), renderDelete(task));
   node.append(row);
 
   const children = el("div", "children");

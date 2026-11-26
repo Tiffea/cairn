@@ -180,7 +180,7 @@ nav { display: flex; align-items: center; }
 .node > .children { margin-left: 18px; border-left: 1px solid var(--line); padding-left: 10px; }
 .row {
   display: grid;
-  grid-template-columns: 16px 18px 1fr minmax(80px, 160px) 44px 18px 24px;
+  grid-template-columns: 16px 18px 1fr minmax(80px, 160px) 44px 18px auto 24px;
   gap: 10px;
   align-items: center;
   padding: 6px 0;
@@ -234,6 +234,11 @@ nav { display: flex; align-items: center; }
 .sub-input.persistent:focus-within .sub-plus { color: var(--fill); }
 
 /* Кнопка меню «⋯» */
+/* Оценка SP в строке: компактный ряд, виден при наведении на строку (на телефоне — нет, там редактор) */
+.row-sp .segmented { display: none; border-radius: 6px; }
+.row:hover .row-sp .segmented, .row-sp .segmented:focus-within { display: inline-flex; }
+.row-sp .segmented button { min-width: 0; padding: 1px 5px; font-size: 11px; }
+
 /* «✕» удалить: видна при наведении на строку (на телефоне всегда), красная при наведении на неё */
 .row-delete {
   border: 0; padding: 0; background: none; color: var(--soft-red); font-size: 13px; line-height: 1;
@@ -552,7 +557,7 @@ body.sidebar .graph-panel { top: 16px; }
 
 /* Телефон: шкала уже, меньше отступы */
 @media (max-width: 520px) {
-  .row { grid-template-columns: 16px 18px 1fr 50px 36px 18px 20px; gap: 8px; }
+  .row { grid-template-columns: 16px 18px 1fr 50px 36px 18px auto 20px; gap: 8px; }
   .node > .children { margin-left: 8px; padding-left: 8px; }
   .toggle { font-size: 13px; }
 }
