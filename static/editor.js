@@ -1,8 +1,13 @@
 const editorEl = document.getElementById("editor");
 const titleInput = document.getElementById("editor-title");
-const spSelect = document.getElementById("editor-sp");
-const apSelect = document.getElementById("editor-ap");
+const spPicker = createSegmented(document.getElementById("editor-sp"),
+  POINTS.map((p) => ({ value: p, label: String(p) })), (value) => scheduleSave({ story_points: value }));
+const apPicker = createSegmented(document.getElementById("editor-ap"),
+  [{ value: null, label: "—" }, ...POINTS.map((p) => ({ value: p, label: String(p) }))],
+  (value) => scheduleSave({ actual_points: value }));
 const statusEl = document.getElementById("editor-status");
+const criteriaInput = document.getElementById("editor-criteria");
+const priorityInput = document.getElementById("editor-priority");
 const VENDOR = "/static/vendor/toastui";
 
 let editorTask = null;
@@ -52,13 +57,6 @@ async function ensureMarkdownEditor() {
   return markdownEditor;
 }
 
-// Варианты веса в выпадающих списках; у «по факту» есть «—» (не задан)
-function fillPointOptions() {
-  for (const p of POINTS) spSelect.append(new Option(p, p));
-  apSelect.append(new Option("—", ""));
-  for (const p of POINTS) apSelect.append(new Option(p, p));
-}
-
 // Показать статус сохранения
 function setStatus(text) {
   statusEl.textContent = text;
@@ -95,11 +93,15 @@ async function flushSave() {
 // Открыть редактор задачи
 async function openEditor(task) {
   editorTask = task;
+  recordVisit(task.id);
   titleInput.value = task.title;
-  spSelect.value = task.story_points;
-  apSelect.value = task.actual_points ?? "";
-  apSelect.disabled = task.children.length > 0;
-  apSelect.title = apSelect.disabled ? "У родителя вес считается по детям" : "";
+  criteriaInput.value = task.done_criteria || "";
+  fitCriteria();
+  priorityInput.checked = Boolean(task.priority);
+  spPicker.set(task.story_points);
+  apPicker.set(task.actual_points ?? null);
+  apPicker.setDisabled(task.children.length > 0);
+  document.getElementById("editor-ap").title = task.children.length ? "У родителя вес считается по детям" : "";
   setStatus("");
   editorEl.hidden = false;
   requestAnimationFrame(() => editorEl.classList.add("open"));
@@ -134,11 +136,18 @@ titleInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") titleInput.blur();
 });
 
-// Вес: сохранить сразу при выборе
-spSelect.addEventListener("change", () => scheduleSave({ story_points: Number(spSelect.value) }));
-apSelect.addEventListener("change", () => {
-  scheduleSave({ actual_points: apSelect.value === "" ? null : Number(apSelect.value) });
+// «Когда считается сделанной»: поле растёт по тексту, сохраняется через паузу; пустое — null
+function fitCriteria() {
+  criteriaInput.style.height = "auto";
+  criteriaInput.style.height = `${criteriaInput.scrollHeight}px`;
+}
+criteriaInput.addEventListener("input", () => {
+  fitCriteria();
+  scheduleSave({ done_criteria: criteriaInput.value.trim() || null }, 700);
 });
+
+// Приоритет: сохранить сразу
+priorityInput.addEventListener("change", () => scheduleSave({ priority: priorityInput.checked }));
 
 // Закрытие: кнопка «←» и Esc
 document.getElementById("editor-close").addEventListener("click", closeEditor);
@@ -154,4 +163,3 @@ themeListeners.push((theme) => {
   }
 });
 
-fillPointOptions();

@@ -13,6 +13,7 @@
   --node: #5f7e97;
   --moss: #addb67;
   --done: #5e8c3c;
+  --priority: #ecc48d;
   color-scheme: dark;
 }
 
@@ -31,6 +32,7 @@
   --node: #b4bec4;
   --moss: #5a8a1f;
   --done: #2f5a1c;
+  --priority: #b8860b;
   color-scheme: light;
 }
 
@@ -46,22 +48,14 @@ body {
   font: 15px/1.4 -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; }
 
-/* Шапка прилипает сверху */
+/* Шапка — боковая панель из пластинок (основное расположение) */
 header {
-  position: sticky;
-  top: 0;
-  z-index: 5;
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 16px;
-  background: var(--panel);
-  border-bottom: 1px solid var(--line);
+  position: sticky; top: 0; z-index: 5; height: 100dvh; width: var(--sidebar-width, 250px); flex: none;
+  display: flex; flex-direction: column; align-items: stretch; gap: 4px;
+  padding: 4px; background: var(--bg);
 }
-.tab { color: var(--muted); text-decoration: none; margin-right: 16px; }
 .tab.active { color: var(--text); font-weight: 600; }
 .tools { display: flex; align-items: center; gap: 12px; }
 .icon-btn { border: 0; background: none; padding: 0 4px; font-size: 18px; cursor: pointer; color: var(--muted); }
@@ -100,6 +94,12 @@ body:not([data-view="list"]) .for-list { display: none; }
 .crumbs .sep { margin: 0 6px; opacity: 0.6; }
 .crumbs .current { color: var(--text); }
 
+/* Строка ввода новой задачи в шапке; распознанное — выпадает под ней, пока строка в фокусе */
+
+.quick-plus { border: 0; background: none; padding: 0 2px; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+.quick-plus:hover { color: var(--fill); }
+.parent-list.closed { display: none; }
+
 /* Путь над списком в режиме «показать отдельно» */
 .list-crumbs { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
 .list-crumbs:empty { display: none; }
@@ -128,6 +128,20 @@ body[data-view="list"] #graph-panel { display: none; }
 .panel-body summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .panel-body details + details { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .panel-option { display: flex; align-items: center; gap: 8px; padding: 6px; cursor: pointer; user-select: none; }
+.panel-option.slider input { flex: 1; min-width: 0; accent-color: var(--fill); }
+/* Ряд кнопок-сегментов (оценка) */
+.segmented { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.segmented button {
+  min-width: 34px; padding: 5px 8px; border: 0; border-right: 1px solid var(--line);
+  background: var(--bg); cursor: pointer; font-variant-numeric: tabular-nums;
+}
+.segmented button:last-child { border-right: 0; }
+.segmented button:hover { background: var(--panel); }
+.segmented button.on { background: var(--fill); color: var(--bg); font-weight: 600; }
+.segmented button:focus-visible { outline: 2px solid var(--fill); outline-offset: -2px; }
+.segmented.disabled { opacity: 0.4; }
+.segmented.disabled button { cursor: default; }
+.meta-field { display: flex; align-items: center; gap: 8px; }
 .stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
 .stepper button {
   width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
@@ -255,6 +269,216 @@ body.hide-done .done { display: none; }
 #editor-body .toastui-editor-defaultUI-toolbar,
 #editor-body .toastui-editor-ww-container,
 #editor-body .toastui-editor-md-container { background: var(--bg); }
+
+/* Вариант цвета приоритета: ржавый (по умолчанию жёлтый) */
+:root[data-priority="rust"] { --priority: #d9774b; }
+:root[data-priority="rust"][data-theme="light"] { --priority: #b5532a; }
+
+/* Поле «Когда считается сделанной» в редакторе */
+.editor-criteria {
+  width: 100%; resize: none; overflow: hidden; margin-bottom: 10px; padding: 4px 0;
+  background: none; border: 0; border-bottom: 1px dashed var(--line); outline: none;
+  color: var(--muted); font-size: 15px;
+}
+.editor-criteria:focus { border-bottom-color: var(--fill); color: var(--text); }
+
+/* Карточка новой задачи */
+.wizard {
+  position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; padding: 16px;
+  background: rgb(0 0 0 / 0.45); animation: view-in 0.15s ease;
+}
+.wizard[hidden] { display: none; }
+.wizard-card {
+  width: min(560px, 100%); max-height: calc(100dvh - 32px); overflow-y: auto;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 18px;
+}
+.wizard-card h2 { font-size: 17px; margin: 0 0 12px; }
+.field { display: block; margin-bottom: 10px; }
+.field > span { display: block; color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+.field.inline { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.field.inline > span { margin: 0; }
+.field input, .field textarea, .field select {
+  width: 100%; padding: 8px 10px; background: var(--bg); border: 1px solid var(--line); border-radius: 8px;
+}
+.field.inline select { width: auto; }
+.field input:focus, .field textarea:focus, .field select:focus { border-color: var(--fill); outline: none; }
+.toggles { display: flex; gap: 18px; margin: 4px 0 10px; }
+.toggles label { display: flex; align-items: center; gap: 6px; cursor: pointer; user-select: none; }
+.wizard-parent.hidden { display: none; }
+.parent-list { list-style: none; margin: 0; padding: 0; max-height: 170px; overflow-y: auto; }
+.parent-list li { padding: 5px 8px; border-radius: 6px; cursor: pointer; }
+.parent-list li:hover { background: var(--bg); }
+.parent-list li.selected { background: var(--bg); box-shadow: inset 2px 0 0 var(--fill); }
+.parent-list .path { display: block; color: var(--muted); font-size: 12px; }
+.wizard-error { color: var(--danger); min-height: 1.2em; margin: 8px 0 0; font-size: 14px; }
+.wizard-nav { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
+.wizard-nav .spacer { flex: 1; }
+.wizard-nav .keys { color: var(--muted); font-size: 12px; }
+.btn.primary { border-color: var(--fill); }
+
+/* Распознанное в строке ввода: «таблетки» и подсказка по синтаксису */
+.quick-chips {
+  display: none; flex-wrap: wrap; gap: 6px; margin: 4px 0 2px; padding: 0 8px;
+  font-size: 12px; color: var(--muted);
+}
+.quick-wrap:focus-within .quick-chips:not(:empty) { display: flex; }
+.chip { border: 1px solid var(--line); border-radius: 999px; padding: 1px 8px; color: var(--text); }
+.chip.warn { border-color: var(--danger); color: var(--danger); }
+.chip.priority { border-color: var(--priority); color: var(--priority); }
+
+/* Шапка слева: вертикальная панель вдоль левого края (на широком экране) */
+/* Раскладка: закреплённая панель слева (sidebar) или выдвижная (compact) */
+body.sidebar { flex-direction: row; }
+.compact-bar, .drawer-backdrop { display: none; }
+#drawer-close { margin-right: 8px; padding: 0; font-size: 18px; }
+.brand { margin-right: auto; }
+.plate-brand { padding-left: 8px !important; }
+
+/* Компактный режим: панель выезжает слева поверх страницы и закрывается */
+body.compact header {
+  position: fixed; left: 0; top: 0; z-index: 26; transform: translateX(-105%);
+  transition: transform 0.2s ease; box-shadow: 4px 0 24px rgb(0 0 0 / 0.35);
+}
+body.compact.drawer-open header { transform: none; }
+body.compact.drawer-open .drawer-backdrop { display: block; position: fixed; inset: 0; z-index: 25; background: rgb(0 0 0 / 0.3); }
+body.compact .compact-bar {
+  display: flex; align-items: center; position: fixed; top: 0; left: 0; right: 0; z-index: 6;
+  height: 44px; padding: 0 12px; pointer-events: none;
+}
+body.compact .compact-bar > * { pointer-events: auto; }
+body.compact #view-list { padding-top: 52px; }
+body.compact .graph-panel { top: 52px; }
+
+/* Компактный режим: по центру сверху — неприметная «Новая задача», рядом лупа поиска; проявляются при наведении */
+.compact-center {
+  position: absolute; left: 50%; transform: translateX(-50%); width: min(460px, 64vw);
+  display: flex; align-items: center; gap: 6px;
+}
+.compact-center .quick-wrap { flex: 1; min-width: 0; opacity: 0.35; transition: opacity 0.15s; }
+.compact-center .quick-wrap:hover, .compact-center .quick-wrap:focus-within { opacity: 1; }
+.compact-center .quick-add {
+  display: flex; align-items: center; gap: 10px; width: 100%; padding: 6px 12px;
+  border: 1px solid transparent; border-radius: 10px; background: none;
+}
+.compact-center .quick-plus { width: 16px; text-align: center; font-size: 16px; }
+.compact-center .quick-add kbd {
+  margin-left: auto; font: inherit; font-size: 11px; padding: 0 5px;
+  border: 1px solid var(--line); border-radius: 4px; color: var(--muted);
+}
+.compact-center .quick-add:hover { border-color: var(--line); }
+.compact-center .quick-add input { font-size: 15px; }
+.compact-center .quick-chips {
+  position: absolute; top: calc(100% + 4px); left: 0; right: 0; z-index: 8; margin: 0; padding: 8px 10px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 8px;
+}
+.ghost-icon { opacity: 0.35; font-size: 22px; padding: 0 6px; transition: opacity 0.15s; }
+.ghost-icon:hover { opacity: 1; }
+.compact-bar #drawer-open { opacity: 0.6; }
+.compact-bar #drawer-open:hover { opacity: 1; }
+
+/* Пластинки */
+.plate {
+  position: relative; display: flex; flex-direction: column; gap: 2px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+}
+.plate-history { flex: 1; min-height: 0; padding: 10px 6px 6px; gap: 6px; }
+.plate-history .plate-title { padding: 0 8px; }
+
+/* Верхняя пластинка: название и мелкие кнопки в одну строку */
+.plate-brand { flex-direction: row; align-items: center; justify-content: space-between; padding: 8px 10px 8px 14px; }
+.brand { font-weight: 700; letter-spacing: 0.02em; }
+.brand-tools { display: flex; gap: 2px; }
+.brand-tools .icon-btn { padding: 2px 5px; border-radius: 6px; font-size: 15px; }
+.brand-tools .icon-btn:hover { background: var(--bg); }
+
+/* Пункты меню: значок, подпись, клавиша справа */
+header .menu-row {
+  display: flex; align-items: center; gap: 10px; width: 100%; margin: 0; padding: 6px 8px;
+  border: 1px solid transparent; border-radius: 8px; background: none;
+  color: var(--text); font-size: 14px; text-decoration: none; cursor: pointer; text-align: left;
+}
+header .menu-row:hover { background: var(--bg); }
+header .menu-row .mi {
+  display: inline-block; width: 16px; padding: 0; border: 0; background: none;
+  text-align: center; color: var(--muted); font-size: 15px; cursor: pointer;
+}
+header .menu-row kbd {
+  margin-left: auto; font: inherit; font-size: 11px; padding: 0 5px;
+  border: 1px solid var(--line); border-radius: 4px; color: var(--muted);
+}
+header .tab.menu-row { color: var(--muted); }
+header .tab.menu-row.active { color: var(--text); font-weight: 600; background: var(--bg); }
+.quick-wrap { position: relative; }
+.quick-add input { flex: 1; min-width: 0; background: none; border: 0; outline: none; font-size: 14px; padding: 0; }
+.quick-add input::placeholder { color: var(--text); opacity: 1; }
+.quick-add:focus-within { border-color: var(--fill) !important; background: var(--bg); }
+.quick-add:focus-within kbd, .quick-add input:not(:placeholder-shown) ~ kbd { display: none; }
+.quick-add:focus-within input::placeholder { color: var(--muted); }
+
+/* Нижняя пластинка */
+.plate-footer { padding: 8px 14px; }
+#add-task { display: none; }
+
+/* Ручка перестановки — слева на пластинке, видна при наведении */
+.plate-grip {
+  position: absolute; left: 1px; top: 50%; transform: translateY(-50%); z-index: 1;
+  color: var(--muted); font-size: 10px; letter-spacing: -2px; cursor: grab; opacity: 0; transition: opacity 0.15s;
+}
+.plate:hover .plate-grip { opacity: 0.8; }
+.plate.dragging { opacity: 0.6; outline: 1px dashed var(--fill); }
+body.plate-moving, body.plate-moving * { cursor: grabbing !important; user-select: none; }
+
+/* Ручка ширины — на правой грани пластинок */
+.resize-handle {
+  position: absolute; top: 4px; right: 1px; width: 6px; height: calc(100% - 8px);
+  border-radius: 3px; cursor: col-resize; z-index: 2;
+}
+.resize-handle:hover, body.resizing .resize-handle { background: var(--fill); opacity: 0.5; }
+body.resizing { cursor: col-resize; user-select: none; }
+
+body.sidebar #view-list { margin: 0 auto; }
+body.sidebar .graph-panel { top: 16px; }
+
+/* История: последние открытые задачи */
+.plate-title { color: var(--muted); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.04em; }
+.history-list { list-style: none; margin: 0; padding: 0; overflow-y: auto; flex: 1; min-height: 0; }
+.history-list li {
+  display: flex; align-items: center; gap: 6px; padding: 5px 6px; border-radius: 8px;
+  cursor: pointer; font-size: 14px;
+}
+.history-list li:hover { background: var(--bg); }
+.history-list .h-title { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.history-list .h-done { text-decoration: line-through; color: var(--muted); }
+.history-list .mark { flex: none; font-size: 12px; }
+.history-list .mark.priority { color: var(--priority); }
+.history-list .mark.big { color: var(--muted); }
+.history-list .empty-line { cursor: default; color: var(--muted); font-size: 13px; }
+
+
+/* Поиск задач */
+.search-card { align-self: start; margin-top: 8vh; }
+.search-input {
+  width: 100%; padding: 10px 12px; font-size: 16px;
+  background: var(--bg); border: 1px solid var(--fill); border-radius: 8px; outline: none;
+}
+.search-filters { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin: 10px 0; }
+.search-filters .segmented button { min-width: 0; padding: 4px 10px; font-size: 13px; }
+.filter-toggle {
+  border: 1px solid var(--line); border-radius: 999px; background: none; padding: 3px 10px;
+  font-size: 13px; color: var(--muted); cursor: pointer;
+}
+.filter-toggle.on { border-color: var(--fill); color: var(--text); }
+.search-results { list-style: none; margin: 0 0 8px; padding: 0; max-height: 55vh; overflow-y: auto; }
+.search-results li {
+  display: grid; grid-template-columns: 12px 1fr auto auto; gap: 10px; align-items: center;
+  padding: 7px 8px; border-radius: 6px; cursor: pointer;
+}
+.search-results li.active { background: var(--bg); box-shadow: inset 2px 0 0 var(--fill); }
+.search-results .dot { width: 10px; height: 10px; border-radius: 50%; }
+.search-results .path { display: block; color: var(--muted); font-size: 12px; }
+.search-results .done-title { text-decoration: line-through; color: var(--muted); }
+.search-results .meta { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.search-card .keys { color: var(--muted); font-size: 12px; }
 
 /* Значок копилки у milestone в списке */
 .title-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }

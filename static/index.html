@@ -14,27 +14,64 @@
   </script>
 </head>
 <body>
-  <!-- Шапка: вкладки и инструменты текущего вида -->
+  <!-- Шапка: сверху — одна строка; слева — меню из «пластинок» (как в Notion / Linear), их можно переставлять -->
   <header>
-    <nav>
-      <button id="nav-back" class="icon-btn" aria-label="Назад">←</button>
-      <button id="nav-forward" class="icon-btn" aria-label="Вперёд">→</button>
-      <a class="tab" href="#/list" data-view="list">Список</a>
-      <a class="tab" href="#/graph" data-view="graph">Граф</a>
-    </nav>
-    <div class="tools">
+    <div class="plate plate-brand" data-plate="brand">
+      <span class="plate-grip" title="Потяни, чтобы переставить">⋮⋮</span>
+      <button id="drawer-close" class="icon-btn" aria-label="Скрыть панель" title="Скрыть панель ( [ или ⌘\ )">☰</button>
+      <span class="brand">Cairn</span>
+      <span class="brand-tools">
+        <button id="nav-back" class="icon-btn" aria-label="Назад" title="Назад">←</button>
+        <button id="nav-forward" class="icon-btn" aria-label="Вперёд" title="Вперёд">→</button>
+        <button id="theme-toggle" class="icon-btn" aria-label="День"></button>
+      </span>
+    </div>
+    <div class="plate plate-actions" data-plate="actions">
+      <span class="plate-grip" title="Потяни, чтобы переставить">⋮⋮</span>
+      <button id="search-open" class="search-btn menu-row" aria-label="Поиск" title="Поиск ( / или ⌘K )">
+        <span class="mi">⌕</span><span class="label">Поиск</span><kbd>/</kbd>
+      </button>
+      <div class="quick-wrap">
+        <form id="quick-add" class="quick-add menu-row">
+          <button type="button" class="quick-plus mi" aria-label="Новая задача">+</button>
+          <input name="title" placeholder="Новая задача" autocomplete="off">
+          <kbd>N</kbd>
+        </form>
+        <div id="quick-chips" class="quick-chips"></div>
+      </div>
+    </div>
+    <div class="plate plate-nav" data-plate="nav">
+      <span class="plate-grip" title="Потяни, чтобы переставить">⋮⋮</span>
+      <a class="tab menu-row" href="#/list" data-view="list"><span class="mi">▤</span><span class="label">Список</span><kbd>L</kbd></a>
+      <a class="tab menu-row" href="#/graph" data-view="graph"><span class="mi">◉</span><span class="label">Граф</span><kbd>G</kbd></a>
+    </div>
+    <div class="plate plate-history" data-plate="history">
+      <span class="plate-grip" title="Потяни, чтобы переставить">⋮⋮</span>
+      <div class="plate-title">История</div>
+      <ul id="history-list" class="history-list"></ul>
+    </div>
+    <div class="plate plate-footer" data-plate="footer">
+      <span class="plate-grip" title="Потяни, чтобы переставить">⋮⋮</span>
       <label class="toggle for-list">
         <input type="checkbox" id="show-done" checked> Закрытые
       </label>
-      <button id="add-milestone" class="btn for-list">+ Milestone</button>
-      <button id="theme-toggle" class="icon-btn" aria-label="Тема"></button>
+      <button id="add-task" class="btn for-list">+ Задача</button>
     </div>
+    <div class="resize-handle" title="Потяни, чтобы изменить ширину"></div>
   </header>
+
+  <!-- Компактный режим: панель спрятана; сверху — кнопка панели и неприметный поиск по центру -->
+  <div class="compact-bar">
+    <button id="drawer-open" class="icon-btn" aria-label="Показать панель" title="Показать панель ( [ или ⌘\ )">☰</button>
+    <div class="compact-center">
+      <button id="ghost-search" class="icon-btn ghost-icon" aria-label="Поиск" title="Поиск ( / или ⌘K )">⌕</button>
+    </div>
+  </div>
+  <div class="drawer-backdrop"></div>
 
   <!-- Список: дерево milestones -->
   <main id="view-list">
     <nav id="list-crumbs" class="list-crumbs"></nav>
-    <div id="add-milestone-slot"></div>
     <div id="tree"></div>
   </main>
 
@@ -61,6 +98,10 @@
         <summary>Отображение</summary>
         <label class="panel-option">
           <input type="checkbox" id="graph-show-done"> Законченные задачи
+        </label>
+        <label class="panel-option slider">
+          Толщина связей
+          <input type="range" id="edge-width" min="0.3" max="4" step="0.1">
         </label>
         <div class="panel-option">
           Подписи снизу:
@@ -97,9 +138,11 @@
         <span id="editor-status" class="editor-status"></span>
       </div>
       <input id="editor-title" class="editor-title" placeholder="Название">
+      <textarea id="editor-criteria" class="editor-criteria" rows="1" placeholder="Когда считается сделанной?"></textarea>
       <div class="editor-meta">
-        <label>Оценка <select id="editor-sp"></select></label>
-        <label>По факту <select id="editor-ap"></select></label>
+        <div class="meta-field">Оценка <div id="editor-sp"></div></div>
+        <div class="meta-field">По факту <div id="editor-ap"></div></div>
+        <label><input type="checkbox" id="editor-priority"> Приоритет</label>
       </div>
       <div id="editor-body"></div>
     </div>
@@ -127,7 +170,59 @@
     </div>
   </div>
 
+  <!-- Карточка новой задачи: всё на одном экране, управление с клавиатуры -->
+  <div id="wizard" class="wizard" hidden>
+    <form id="wizard-form" class="wizard-card">
+      <h2>Новая задача</h2>
+      <label class="field">
+        <span>Конкретная, измеримая цель</span>
+        <input name="title" placeholder="Не «Linux», а «Ответить на основные вопросы собеседования по Linux»" autocomplete="off">
+      </label>
+      <label class="field">
+        <span>Когда считается сделанной?</span>
+        <textarea name="criteria" rows="2" placeholder="Например: прошёл 3 mock-интервью без подсказок"></textarea>
+      </label>
+      <div class="toggles">
+        <label><input type="checkbox" name="priority"> Приоритет</label>
+        <label><input type="checkbox" name="milestone"> Milestone</label>
+      </div>
+      <div class="wizard-parent">
+        <label class="field">
+          <span>Внутри задачи</span>
+          <input name="search" placeholder="Поиск — ↑↓ выбрать" autocomplete="off">
+        </label>
+        <ul class="parent-list"></ul>
+        <div class="field inline"><span>Оценка</span><div id="wizard-points"></div></div>
+      </div>
+      <p class="wizard-error"></p>
+      <div class="wizard-nav">
+        <span class="keys">Enter — создать · Shift+Enter — новая строка · Esc — отмена</span>
+        <span class="spacer"></span>
+        <button type="button" class="btn" data-nav="cancel">Отмена</button>
+        <button type="submit" class="btn primary">Создать</button>
+      </div>
+    </form>
+  </div>
+
+  <!-- Поиск задач с фильтрами -->
+  <div id="search" class="wizard" hidden>
+    <div class="wizard-card search-card">
+      <input id="search-input" class="search-input" autocomplete="off"
+             placeholder="Поиск: текст · ! приоритет · #ветка · *5 оценка · ^ milestones">
+      <div class="search-filters">
+        <div id="search-status"></div>
+        <button type="button" class="filter-toggle" data-filter="priority">⚑ Приоритет</button>
+        <button type="button" class="filter-toggle" data-filter="unestimated">Без оценки</button>
+      </div>
+      <ul id="search-results" class="search-results"></ul>
+      <div class="keys">↑↓ — выбрать · Enter — показать отдельно · Shift+Enter — открыть · Esc — закрыть</div>
+    </div>
+  </div>
+
   <script src="/static/app.js"></script>
+  <script src="/static/wizard.js"></script>
+  <script src="/static/search.js"></script>
+  <script src="/static/history.js"></script>
   <script src="/static/wallet.js"></script>
   <script src="/static/editor.js"></script>
   <script src="/static/graph.js"></script>

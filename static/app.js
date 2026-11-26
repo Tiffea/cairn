@@ -53,17 +53,79 @@ function maxWeight(tree) {
   return Math.max(0, ...tree.children.map((c) => Math.max(c.weight, maxWeight(c))));
 }
 
-// Вид узла: milestone — светло-серый, задачи — серые, законченные — тёмно-зелёные; k (0..1) — доля веса для размера
+// Вид узла: законченные — тёмно-зелёные, приоритетные — цвет приоритета, milestone — светло-серый, задачи — серые; k — доля веса для размера
 function nodeLook(task, depth, maxW) {
   const done = task.status === "done";
-  if (depth === 0) return { color: cssVar(done ? "--done" : "--stone"), k: 1, root: true };
-  const k = maxW ? Math.sqrt(task.weight) / Math.sqrt(maxW) : 0;
-  return { color: cssVar(done ? "--done" : "--node"), k, root: false };
+  const color = done ? "--done" : task.priority ? "--priority" : depth === 0 ? "--stone" : "--node";
+  const k = depth === 0 ? 1 : maxW ? Math.sqrt(task.weight) / Math.sqrt(maxW) : 0;
+  return { color: cssVar(color), k, root: depth === 0 };
 }
 
 // Процент для показа: целое число или «—» при нулевом весе
 function formatPercent(percent) {
   return percent === null ? "—" : `${Math.round(percent)}%`;
+}
+
+// Ряд кнопок-сегментов для выбора значения (оценка): клик, ←→, цифры с клавиатуры (1 потом 3 — это 13), ⌫ — пусто
+function createSegmented(container, values, onChange) {
+  let current = null;
+  let typed = "";
+  let typedTimer = null;
+  container.classList.add("segmented");
+  const buttons = values.map(({ value, label }) => {
+    const button = el("button", "", label);
+    button.type = "button";
+    button.addEventListener("click", () => select(value, true));
+    container.append(button);
+    return button;
+  });
+  const indexOf = (value) => values.findIndex((v) => v.value === value);
+
+  // Выбрать значение: подсветка, фокус по Tab попадает на выбранную кнопку
+  function select(value, fire) {
+    current = value;
+    buttons.forEach((b, i) => {
+      b.classList.toggle("on", values[i].value === value);
+      b.tabIndex = values[i].value === value || (indexOf(value) < 0 && i === 0) ? 0 : -1;
+    });
+    if (fire && onChange) onChange(value);
+  }
+
+  // Выбрать с клавиатуры и оставить фокус на выбранной кнопке
+  function pick(value) {
+    select(value, true);
+    buttons[indexOf(value)]?.focus();
+  }
+
+  container.addEventListener("keydown", (event) => {
+    if (container.classList.contains("disabled")) return;
+    const i = indexOf(current);
+    if (event.key === "ArrowRight" || event.key === "ArrowLeft") {
+      event.preventDefault();
+      const next = Math.min(values.length - 1, Math.max(0, i + (event.key === "ArrowRight" ? 1 : -1)));
+      pick(values[next].value);
+    } else if (/^[0-9]$/.test(event.key)) {
+      event.preventDefault();
+      typed = (typed + event.key).slice(-2);
+      clearTimeout(typedTimer);
+      typedTimer = setTimeout(() => { typed = ""; }, 700);
+      const match = values.find((v) => String(v.value) === typed) ?? values.find((v) => String(v.value) === event.key);
+      if (match) pick(match.value);
+    } else if ((event.key === "Backspace" || event.key === "Delete") && indexOf(null) >= 0) {
+      event.preventDefault();
+      pick(null);
+    }
+  });
+
+  return {
+    get: () => current,
+    set: (value) => select(value, false),
+    focus: () => (buttons[indexOf(current)] ?? buttons[0]).focus(),
+    setDisabled(disabled) {
+      container.classList.toggle("disabled", disabled);
+      buttons.forEach((b) => { b.disabled = disabled; });
+    },
+  };
 }
 
 // Число задач в ветке, включая саму задачу
@@ -182,10 +244,63 @@ function renderList() {
 // Применить тему: атрибут на <html>, иконка кнопки, перерисовка цветов
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
-  document.getElementById("theme-toggle").textContent = theme === "light" ? "☾" : "☀";
+  const themeButton = document.getElementById("theme-toggle");
+  themeButton.textContent = theme === "light" ? "☾" : "☀";
+  themeButton.setAttribute("aria-label", theme === "light" ? "Ночь" : "День");
+  themeButton.title = theme === "light" ? "Включить ночь (T)" : "Включить день (T)";
   for (const listener of themeListeners) listener(theme);
   renderAll();
 }
+
+// Раскладка: панель закреплена слева (sidebar) или скрыта — компактный режим (compact).
+// На телефоне — всегда компактный, панель выдвигается поверх страницы. Выбор помнится; граф пересчитывает размер холста.
+const phoneQuery = matchMedia("(max-width: 700px)");
+function savedLayout() {
+  try { return localStorage.getItem("layout") === "compact" ? "compact" : "sidebar"; } catch { return "sidebar"; }
+}
+function applyLayout(mode = savedLayout()) {
+  const compact = phoneQuery.matches || mode === "compact";
+  document.body.classList.toggle("sidebar", !compact);
+  document.body.classList.toggle("compact", compact);
+  document.body.classList.remove("drawer-open");
+  placeQuickAdd(compact);
+  window.dispatchEvent(new Event("resize"));
+}
+
+// Строка «Новая задача» одна: в панели — под поиском, в компактном режиме — по центру сверху перед лупой
+function placeQuickAdd(compact) {
+  const quick = document.querySelector(".quick-wrap");
+  if (compact) document.querySelector(".compact-center").prepend(quick);
+  else document.getElementById("search-open").after(quick);
+}
+
+// Запомнить и применить раскладку
+function setLayout(mode) {
+  try { localStorage.setItem("layout", mode); } catch {}
+  applyLayout(mode);
+}
+
+// Выдвижная панель в компактном режиме: открыть, закрыть
+function setDrawer(open) {
+  document.body.classList.toggle("drawer-open", open && document.body.classList.contains("compact"));
+}
+// ☰ — одна кнопка «показать/скрыть панель»: на компьютере переключает закреплённую панель и компактный режим,
+// на телефоне выдвигает панель поверх страницы и убирает её
+document.getElementById("drawer-open").addEventListener("click", () => {
+  if (phoneQuery.matches) setDrawer(true); else setLayout("sidebar");
+});
+document.getElementById("drawer-close").addEventListener("click", () => {
+  if (phoneQuery.matches) setDrawer(false); else setLayout("compact");
+});
+document.querySelector(".drawer-backdrop").addEventListener("click", () => setDrawer(false));
+document.getElementById("ghost-search").addEventListener("click", () => openSearch());
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && document.body.classList.contains("drawer-open")) setDrawer(false);
+});
+// Переход по пункту меню или истории в компактном режиме закрывает панель
+window.addEventListener("hashchange", () => setDrawer(false));
+phoneQuery.addEventListener("change", () => applyLayout());
+applyLayout();
 
 // Кнопка темы: переключить и запомнить
 document.getElementById("theme-toggle").addEventListener("click", () => {
@@ -217,6 +332,8 @@ function route() {
   closeGraphMenu();
   if (view === "graph") showGraph(graph[1] ? Number(graph[1]) : null);
   if (view === "branch") showBranch(Number(branch[1]));
+  if (focus !== null) recordVisit(focus);
+  if (branch) recordVisit(Number(branch[1]));
 }
 
 // Выполнить действие и перерисовать; ошибку показать
@@ -317,9 +434,14 @@ document.addEventListener("click", (event) => {
   if (!menuEl.hidden && !menuEl.contains(event.target)) closeMenu();
 });
 
-// Кнопка «+ Milestone» в шапке
-document.getElementById("add-milestone").addEventListener("click", () => {
-  showAddForm(document.getElementById("add-milestone-slot"), null);
+// Кнопка «+ Задача» в шапке — мастер создания
+document.getElementById("add-task").addEventListener("click", () => openWizard());
+
+// Клавиша N — в строку ввода новой задачи в шапке (вне полей ввода, с любого экрана)
+document.addEventListener("keydown", (event) => {
+  if (event.code !== "KeyN" || event.metaKey || event.ctrlKey || event.altKey || isTyping(event)) return;
+  event.preventDefault();
+  document.querySelector("#quick-add input").focus();
 });
 
 // Переключатель закрытых: состояние помнится в браузере
@@ -341,16 +463,30 @@ function isTyping(event) {
   return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
 }
 
-// Горячие клавиши по физической клавише (работают в любой раскладке): G — граф, L — список, ⌘G — граф
+// Показать/скрыть панель: на компьютере — закрепить/компактный режим, на телефоне — выдвинуть/убрать
+function togglePanel() {
+  if (phoneQuery.matches) setDrawer(!document.body.classList.contains("drawer-open"));
+  else setLayout(document.body.classList.contains("compact") ? "sidebar" : "compact");
+}
+
+// Горячие клавиши по физической клавише (работают в любой раскладке):
+// G — граф, L — список, T — день/ночь, [ — панель; ⌘G — граф, ⌘\ — панель (откуда угодно)
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.code === "KeyG") {
     event.preventDefault();
     location.hash = "#/graph";
     return;
   }
+  if ((event.metaKey || event.ctrlKey) && event.code === "Backslash") {
+    event.preventDefault();
+    togglePanel();
+    return;
+  }
   if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || isTyping(event)) return;
   if (event.code === "KeyG") location.hash = "#/graph";
   if (event.code === "KeyL") location.hash = "#/list";
+  if (event.code === "KeyT") document.getElementById("theme-toggle").click();
+  if (event.code === "BracketLeft") togglePanel();
 });
 
 window.addEventListener("hashchange", route);
