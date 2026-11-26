@@ -10,6 +10,8 @@ const LEVEL_MS = 120;
 const GLOW = [1, 0.2, 0.08, 0.05, 0.02, 0.01];
 const GLOW_MS = 250;
 const GLOW_LEVEL_DELAY = 40;
+const DIM_OPACITY = 0.12;
+let edgeWidth = 0.8;
 const ZOOM_SENSITIVITY = 0.01;
 const ZOOM_EASE = 0.25;
 const ZOOM_MIN = 0.1;
@@ -55,7 +57,7 @@ const BRANCH_OPTIONS = {
 function createGraphView(el, options) {
   return { el, options, network: null, nodes: null, edges: null, tasks: new Map(),
            depths: new Map(), baseColors: new Map(),
-           glowNow: new Map(), glowAnim: new Map(), glowStart: 0, glowFrame: null,
+           glowNow: new Map(), glowAnim: new Map(), glowStart: 0, glowFrame: null, edgeBase: new Map(),
            zoom: { target: null, anchorDom: null, anchorCanvas: null, frame: null }, needsFit: true, animation: 0 };
 }
 
@@ -69,6 +71,7 @@ async function ensureNetwork(view) {
   view.nodes = new vis.DataSet();
   view.edges = new vis.DataSet();
   view.network = new vis.Network(view.el, { nodes: view.nodes, edges: view.edges }, view.options);
+  applyEdgeWidth(view);
   view.network.on("click", (params) => onGraphClick(view, params));
   view.network.on("doubleClick", (params) => {
     if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
@@ -155,7 +158,7 @@ function solidColor(color) {
            highlight: { background: color, border: cssVar("--fill") } };
 }
 
-// Подсветка ветки: наведённый узел зелёный на 100%, дети на 20%, дальше 8, 5, 2, 1; остальное серое как было
+// Наведение: ветка вниз зеленеет (узел 100%, дети 20%, дальше 8, 5, 2, 1), всё остальное затухает; null — вернуть как было
 function glowBranch(view, rootId) {
   if (!view.network) return;
   const target = new Map();
@@ -168,32 +171,45 @@ function glowBranch(view, rootId) {
   };
   const root = rootId === null ? null : view.tasks.get(rootId);
   if (root) walk(root, 0);
+  const dimming = target.size > 0;
 
-  // Каждый узел плавно идёт от текущей зелёности к новой; в ветке — с задержкой по уровню, покинутые гаснут сразу
+  // Каждый узел плавно идёт к новой зелёности (g) и яркости (a); в ветке — с задержкой по уровню
   view.glowAnim = new Map();
-  for (const id of new Set([...view.glowNow.keys(), ...target.keys()])) {
+  for (const id of view.nodes.getIds()) {
+    const from = view.glowNow.get(id) ?? { g: 0, a: 1 };
+    const to = { g: target.get(id) ?? 0, a: !dimming || target.has(id) ? 1 : DIM_OPACITY };
     const delay = levels.has(id) ? levels.get(id) * GLOW_LEVEL_DELAY : 0;
-    view.glowAnim.set(id, { from: view.glowNow.get(id) ?? 0, to: target.get(id) ?? 0, delay });
+    view.glowAnim.set(id, { from, to, delay });
   }
   view.glowStart = performance.now();
   if (!view.glowFrame) view.glowFrame = requestAnimationFrame(() => glowStep(view));
 }
 
-// Один кадр перехода цвета: у каждого узла свой старт (задержка), плавное замедление к концу (ease-out)
+// Один кадр: цвет и яркость узлов (ease-out, у каждого своя задержка); связи гаснут вместе с концами
 function glowStep(view) {
   const elapsed = performance.now() - view.glowStart;
   const moss = cssVar("--moss");
-  const updates = [];
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(cssVar("--muted").slice(i, i + 2), 16));
+  const nodeUpdates = [];
   let running = false;
   for (const [id, { from, to, delay }] of view.glowAnim) {
     const p = Math.min(1, Math.max(0, (elapsed - delay) / GLOW_MS));
     if (p < 1) running = true;
-    const t = from + (to - from) * (1 - (1 - p) ** 3);
-    if (t > 0) view.glowNow.set(id, t); else view.glowNow.delete(id);
+    const e = 1 - (1 - p) ** 3;
+    const now = { g: from.g + (to.g - from.g) * e, a: from.a + (to.a - from.a) * e };
+    view.glowNow.set(id, now);
     const base = view.baseColors.get(id);
-    if (base && view.nodes.get(id)) updates.push({ id, color: solidColor(mixColor(base, moss, t)) });
+    if (base && view.nodes.get(id)) {
+      nodeUpdates.push({ id, color: solidColor(mixColor(base, moss, now.g)), opacity: now.a,
+                         font: { color: `rgba(${r}, ${g}, ${b}, ${now.a})` } });
+    }
   }
-  view.nodes.update(updates);
+  view.nodes.update(nodeUpdates);
+  const alpha = (id) => view.glowNow.get(id)?.a ?? 1;
+  view.edges.update(view.edges.get().map((edge) => {
+    const base = view.edgeBase.get(edge.id);
+    return base ? { id: edge.id, color: { ...base, opacity: base.opacity * Math.min(alpha(edge.from), alpha(edge.to)) } } : null;
+  }).filter(Boolean));
   view.glowFrame = running ? requestAnimationFrame(() => glowStep(view)) : null;
 }
 
@@ -297,6 +313,7 @@ function computeView(view, starts) {
   view.glowNow = new Map();
   view.glowAnim = new Map();
   const edges = visible.filter((item) => item.parentId !== null).map(toVisEdge);
+  view.edgeBase = new Map(edges.map((e) => [e.id, e.color]));
   return { visible, nodes, edges };
 }
 
@@ -587,6 +604,22 @@ try {
 renderLabelLevels();
 document.getElementById("labels-minus").addEventListener("click", () => stepLabelLevels(-1));
 document.getElementById("labels-plus").addEventListener("click", () => stepLabelLevels(1));
+
+// Толщина связей на обоих графах
+function applyEdgeWidth(view) {
+  view.network?.setOptions({ edges: { width: edgeWidth } });
+}
+
+// Ползунок «Толщина связей» в панели; значение помнится в браузере
+const edgeWidthInput = document.getElementById("edge-width");
+try { edgeWidth = Number(localStorage.getItem("graphEdgeWidth")) || edgeWidth; } catch {}
+edgeWidthInput.value = edgeWidth;
+edgeWidthInput.addEventListener("input", () => {
+  edgeWidth = Number(edgeWidthInput.value);
+  try { localStorage.setItem("graphEdgeWidth", edgeWidth); } catch {}
+  applyEdgeWidth(graphView);
+  applyEdgeWidth(branchView);
+});
 
 // Панель: открывается при наведении на ⚙; клик закрепляет/открепляет (на телефоне — открыть/закрыть)
 try { panelPinned = localStorage.getItem("panelPinned") === "true"; } catch {}
