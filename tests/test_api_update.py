@@ -50,8 +50,8 @@ def test_move(client, insert):
     task = client.post("/api/tasks/5/move", json={"parent_id": 3}).json
     assert task["parent_id"] == 3
     assert task["position"] == 1
-    assert client.get("/api/tasks/3/tree").json["weight"] == 3
-    assert client.get("/api/tasks/2/tree").json["weight"] == 0
+    assert client.get("/api/tasks/3/tree").json["weight"] == 4  # a1 (3) + b0 без оценки (1)
+    assert client.get("/api/tasks/2/tree").json["weight"] == 1  # A стал листом без оценки
 
 
 # Перенос в корень делает задачу milestone

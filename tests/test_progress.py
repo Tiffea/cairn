@@ -41,13 +41,19 @@ def test_parent_own_points_ignored():
 # Нулевой вес: пустой milestone и заготовки на 0 дают None
 def test_zero_weight_is_none():
     assert build_tree([task(1)], 1)["percent"] is None
-    assert build_tree([task(1), task(2, 1, status="done"), task(3, 1)], 1)["percent"] is None
 
 
-# Закрытая задача на 0 очков не двигает процент
-def test_zero_point_done_leaf_adds_nothing():
+# Неоценённые задачи (0 SP) считаются за 1: одна закрыта из двух — 50%
+def test_unestimated_count_as_one():
+    tree = build_tree([task(1), task(2, 1, status="done"), task(3, 1)], 1)
+    assert tree["weight"] == 2
+    assert tree["percent"] == 50
+
+
+# Закрытая неоценённая задача двигает процент как задача на 1 очко
+def test_zero_point_done_leaf_counts_as_one():
     tree = build_tree([task(1), task(2, 1, sp=5), task(3, 1, sp=0, status="done")], 1)
-    assert tree["percent"] == 0
+    assert tree["percent"] == pytest.approx(100 / 6)
 
 
 # Процент складывается через все уровни: milestone → проект → подпроект → задача

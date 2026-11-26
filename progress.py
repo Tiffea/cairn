@@ -11,6 +11,15 @@ def leaf_weight(task):
     return task["story_points"]
 
 
+# Вес листа для процента: неоценённая задача (0 SP) считается за 1, чтобы закрытие двигало шкалу;
+# пустой milestone остаётся с весом 0 (процент «—»). Копилка баллов считает по leaf_weight — там 0 это 0
+def progress_weight(task):
+    weight = leaf_weight(task)
+    if weight == 0 and task["parent_id"] is not None:
+        return 1
+    return weight
+
+
 # Дерево от root_id с весом и процентом каждого узла
 def build_tree(rows, root_id):
     # Разложить строки по id и по родителю
@@ -30,7 +39,7 @@ def build_tree(rows, root_id):
             node["weight"] = sum(c["weight"] for c in node["children"])
             node["done_weight"] = sum(c["done_weight"] for c in node["children"])
         else:
-            node["weight"] = leaf_weight(task)
+            node["weight"] = progress_weight(task)
             node["done_weight"] = node["weight"] if task["status"] == "done" else 0
 
         # Процент; None при нулевом весе (показывается как «—»)
