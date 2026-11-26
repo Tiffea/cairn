@@ -68,7 +68,7 @@ header {
 }
 .btn:hover { border-color: var(--fill); }
 
-main { padding: 12px 16px 40px; max-width: 900px; width: 100%; margin: 0 auto; }
+main { padding: 36px 16px 40px; max-width: 900px; width: 100%; margin: 0 auto; }
 
 /* Виды: показывать только текущий и его инструменты */
 body:not([data-view="list"]) #view-list,
@@ -339,7 +339,7 @@ body.compact .compact-bar {
   height: 44px; padding: 0 12px; pointer-events: none;
 }
 body.compact .compact-bar > * { pointer-events: auto; }
-body.compact #view-list { padding-top: 52px; }
+body.compact #view-list { padding-top: 76px; }
 body.compact .graph-panel { top: 52px; }
 
 /* Компактный режим: по центру сверху — неприметная «Новая задача», рядом лупа поиска; проявляются при наведении */
@@ -412,7 +412,7 @@ header .tab.menu-row.active { color: var(--text); font-weight: 600; background: 
 .plate-footer { padding: 8px 14px; flex-direction: row; align-items: center; justify-content: space-between; gap: 8px; }
 .link-danger {
   margin-left: auto; border: 0; background: none; padding: 0; cursor: pointer;
-  color: var(--muted); font-size: 12px; opacity: 0.7;
+  color: var(--muted); font-size: 12px; opacity: 0.7; white-space: nowrap;
 }
 .link-danger:hover { color: var(--danger); opacity: 1; }
 #add-task { display: none; }
