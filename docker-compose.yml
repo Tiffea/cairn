@@ -1,0 +1,25 @@
+services:
+  # Сам Cairn: веб-интерфейс и REST API
+  cairn:
+    build: .
+    image: cairn:latest
+    restart: unless-stopped
+    # Порт открыт только на CAIRN_BIND — укажи адрес Tailscale, чтобы сайт был виден только в tailnet
+    ports:
+      - "${CAIRN_BIND:-127.0.0.1}:${CAIRN_PORT:-8000}:8000"
+    volumes:
+      - ${CAIRN_DATA_DIR:-./data}:/data
+
+  # Бэкап базы раз в CAIRN_BACKUP_EVERY_HOURS часов, хранятся последние CAIRN_BACKUP_KEEP копий
+  backup:
+    image: cairn:latest
+    restart: unless-stopped
+    depends_on:
+      - cairn
+    command: ["python", "backup.py", "--loop"]
+    environment:
+      CAIRN_BACKUP_KEEP: ${CAIRN_BACKUP_KEEP:-14}
+      CAIRN_BACKUP_EVERY_HOURS: ${CAIRN_BACKUP_EVERY_HOURS:-24}
+    volumes:
+      - ${CAIRN_DATA_DIR:-./data}:/data
+      - ${CAIRN_BACKUP_DIR:-./backups}:/backups

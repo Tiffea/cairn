@@ -1,0 +1,12 @@
+.git
+.venv
+__pycache__
+*.pyc
+.pytest_cache
+tests
+data
+backups
+*.db
+.env
+decisions.md
+CLAUDE.md
