@@ -11,6 +11,9 @@ const GLOW_MS = 250;
 const BREATH_SPEED = 0.0004;
 const BREATH_FORCE = 0.022;
 const FAN_RADIUS = 55;
+const GROWTH_LIMIT = 50;
+const TASK_MAX_SIZE = 16;
+const MILESTONE_MAX_SIZE = 22;
 const SETTLE_MAX_VELOCITY = 0.35;
 const SETTLE_MS = 4000;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -254,14 +257,17 @@ function findPath(trees, id) {
   return null;
 }
 
-// «Масса» milestone: каждая задача внутри добавляет 0.5^(глубина-1) — дети 1, внуки 0.5, дальше меньше
-function milestoneMass(task, depth = 1) {
-  return task.children.reduce((sum, child) => sum + 0.5 ** (depth - 1) + milestoneMass(child, depth + 1), 0);
+// «Масса» узла: каждая задача внутри добавляет 0.5^(глубина-1) — дети 1, внуки 0.5, дальше меньше
+function subtreeMass(task, depth = 1) {
+  return task.children.reduce((sum, child) => sum + 0.5 ** (depth - 1) + subtreeMass(child, depth + 1), 0);
 }
 
-// Размер milestone: базовый 10, растёт как корень из массы
-function milestoneSize(task) {
-  return 10 + 3 * Math.sqrt(milestoneMass(task));
+// Размер узла: от своего веса (у задач) плюс рост от подзадач внутри; масса считается до GROWTH_LIMIT,
+// дальше не растёт; у milestone и у задач свои пределы
+function nodeSize(task, look) {
+  const growth = Math.sqrt(Math.min(subtreeMass(task), GROWTH_LIMIT));
+  if (look.root) return Math.min(MILESTONE_MAX_SIZE, 10 + 1.7 * growth);
+  return Math.min(TASK_MAX_SIZE, 3 + 5 * look.k + 1.3 * growth);
 }
 
 // Высота узла — сколько уровней под ним до самого дальнего листа (лист — 0)
@@ -279,7 +285,7 @@ function toVisNode({ task, depth, maxW }) {
   return {
     id: task.id,
     label: heightOf(task) < labelLevels ? (hidden ? `${task.title} (+${hidden})` : task.title) : "",
-    size: look.root ? milestoneSize(task) : 3 + 7 * look.k,
+    size: nodeSize(task, look),
     color: solidColor(look.color),
     font: { color: cssVar("--muted") },
   };
