@@ -464,7 +464,7 @@ body.sidebar .graph-panel { top: 16px; }
 .history-list .mark.priority { color: var(--priority); }
 .history-list .mark.big { color: var(--muted); }
 .history-list .h-milestone { font-weight: 600; }
-.history-list .h-stone { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--stone); }
+.history-list .h-stone { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--moss); }
 .history-list .h-pct { flex: none; color: var(--muted); font-size: 12px; font-weight: 400; font-variant-numeric: tabular-nums; }
 .history-list .empty-line { cursor: default; color: var(--muted); font-size: 13px; }
 
