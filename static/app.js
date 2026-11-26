@@ -180,9 +180,10 @@ function renderPointsBadge(task) {
   return badge;
 }
 
-// Чек-лист в описании (Markdown «- [ ]» / «- [x]»): сколько отмечено из скольких; меньше двух пунктов — null
+// Чек-лист в описании (Markdown «- [ ]» / «- [x]»): сколько отмечено из скольких; пустые пункты не считаются;
+// меньше двух пунктов — null
 function countChecklist(description) {
-  const items = (description || "").match(/^\s*[-*+]\s+\[[ xX]\]/gm) || [];
+  const items = (description || "").match(/^\s*[-*+]\s+\[[ xX]\][ \t]*\S/gm) || [];
   if (items.length < 2) return null;
   return { done: items.filter((item) => /\[[xX]\]/.test(item)).length, total: items.length };
 }
@@ -207,7 +208,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   if (checklist) {
     bar.classList.add("bar-checklist");
     fill.style.width = `${(checklist.done / checklist.total) * 100}%`;
-    bar.title = `Чек-лист в описании: ${checklist.done} из ${checklist.total}`;
+    bar.title = "Чек-лист в описании задачи";
   } else if (task.children.length < 2) {
     bar.classList.add("bar-off");
   }
@@ -217,7 +218,8 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
   // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
-  const percent = el("span", "percent", checklist ? `${checklist.done}/${checklist.total}` : formatPercent(task.percent));
+  const percent = el("span", "percent",
+    checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
   row.append(renderArrow(task, node), renderCheck(task), titleCell,
