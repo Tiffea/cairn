@@ -44,7 +44,7 @@ const GRAPH_OPTIONS = {
   ...BASE_OPTIONS,
   physics: {
     solver: "forceAtlas2Based",
-    forceAtlas2Based: { gravitationalConstant: -35, springLength: 60, springConstant: 0.12, damping: 0.3 },
+    forceAtlas2Based: { gravitationalConstant: -90, springLength: 110, springConstant: 0.12, damping: 0.3, avoidOverlap: 0.5 },
     stabilization: { iterations: 200 },
   },
 };

@@ -194,13 +194,18 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   const fill = el("div", "fill");
   fill.style.width = `${task.percent ?? 0}%`;
   bar.append(fill);
+  // Шкала только у узлов с двумя и более детьми; у остальных место остаётся пустым
+  if (task.children.length < 2) bar.classList.add("bar-off");
   const title = el("span", "title", task.title);
   title.addEventListener("click", () => openEditor(task));
   const titleCell = el("span", "title-cell");
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
+  // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
+  const percent = el("span", "percent", formatPercent(task.percent));
+  if (task.children.length === 0) percent.classList.add("pct-off");
   row.append(renderArrow(task, node), renderCheck(task), titleCell,
-             bar, el("span", "percent", formatPercent(task.percent)), renderMore(task));
+             bar, percent, renderMore(task));
   node.append(row);
 
   const children = el("div", "children");

@@ -22,7 +22,7 @@
   --bg: #fbfbfb;
   --panel: #f0f0f0;
   --text: #403f53;
-  --muted: #90a7b2;
+  --muted: #5a707b;
   --line: #e0e0e0;
   --bar: #e0e7ea;
   --edge: #d0d7de;
@@ -186,6 +186,8 @@ nav { display: flex; align-items: center; }
 
 /* Шкала прогресса */
 .bar { height: 6px; background: var(--bar); border-radius: 3px; overflow: hidden; }
+/* Скрытые шкала и процент держат место в сетке, чтобы проценты стояли ровным столбцом */
+.bar.bar-off, .percent.pct-off { visibility: hidden; }
 .fill { height: 100%; background: var(--fill); }
 .percent { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
