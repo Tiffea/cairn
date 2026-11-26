@@ -8,6 +8,12 @@ const branchShowDone = new Set(loadSet("graphBranchDone"));
 const LEVEL_MS = 120;
 const GLOW = [1, 0.2, 0.08, 0.05, 0.02, 0.01];
 const GLOW_MS = 250;
+const BREATH_MS = 700;
+const BREATH_FORCE = 2;
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
+let breathing = !reducedMotion;
+let prevStatus = null;
+let lingering = new Set();
 const GLOW_LEVEL_DELAY = 40;
 const DIM_OPACITY = 0.12;
 let edgeWidth = 0.8;
@@ -42,7 +48,7 @@ const GRAPH_OPTIONS = {
 
 // Вид графа: контейнер, настройки и его собственные данные vis
 function createGraphView(el, options) {
-  return { el, options, network: null, nodes: null, edges: null, tasks: new Map(),
+  return { effects: [], effectFrame: null, baseSizes: new Map(), el, options, network: null, nodes: null, edges: null, tasks: new Map(),
            depths: new Map(), baseColors: new Map(),
            glowNow: new Map(), glowAnim: new Map(), glowStart: 0, glowFrame: null, edgeBase: new Map(),
            zoom: { target: null, anchorDom: null, anchorCanvas: null, frame: null }, needsFit: true, animation: 0 };
@@ -204,7 +210,7 @@ function visibleTasks(starts) {
   const result = [];
   const walk = (task, depth, parentId, showDone, maxW) => {
     showDone = showDone || graphShowDoneEl.checked || branchShowDone.has(task.id);
-    if (task.status === "done" && !showDone) return;
+    if (task.status === "done" && !showDone && !lingering.has(task.id)) return;
     result.push({ task, depth, parentId, maxW });
     if (graphCollapsed.has(task.id)) return;
     for (const child of task.children) walk(child, depth + 1, task.id, showDone, maxW);
@@ -296,6 +302,7 @@ function computeView(view, starts) {
   view.tasks = new Map(visible.map((item) => [item.task.id, item.task]));
   const nodes = visible.map(toVisNode);
   view.baseColors = new Map(nodes.map((n) => [n.id, n.color.background]));
+  view.baseSizes = new Map(nodes.map((n) => [n.id, n.size]));
   view.glowNow = new Map();
   view.glowAnim = new Map();
   const edges = visible.filter((item) => item.parentId !== null).map(toVisEdge);
@@ -446,10 +453,113 @@ function renderMilestones(trees) {
 
 // Обновить граф и панель
 function refreshGraphs(trees = currentTrees) {
+  const changes = detectChanges(trees);
+  // Только что закрытые задерживаются на графе на время вспышки, даже если закрытые скрыты
+  if (changes.closed.length) {
+    changes.closed.forEach((id) => lingering.add(id));
+    setTimeout(() => {
+      changes.closed.forEach((id) => lingering.delete(id));
+      updateView(graphView, graphStarts(currentTrees));
+    }, 1100);
+  }
   updateView(graphView, graphStarts(trees));
+  playChanges(graphView, changes);
   renderMilestones(trees);
   renderCollapsedNote(trees);
 }
+
+// Что изменилось с прошлой перерисовки: новые задачи и только что закрытые (при первой — ничего)
+function detectChanges(trees) {
+  const status = new Map();
+  const parentOf = new Map();
+  const walk = (task, parentId) => {
+    status.set(task.id, task.status);
+    parentOf.set(task.id, parentId);
+    task.children.forEach((child) => walk(child, task.id));
+  };
+  trees.forEach((tree) => walk(tree, null));
+  const changes = { added: [], closed: [], parentOf };
+  if (prevStatus) {
+    for (const [id, now] of status) {
+      if (!prevStatus.has(id)) changes.added.push(id);
+      else if (prevStatus.get(id) === "open" && now === "done") changes.closed.push(id);
+    }
+  }
+  prevStatus = status;
+  return changes;
+}
+
+// Отклик: закрытая задача вспыхивает и оседает в тёмно-зелёный, по предкам до milestone бежит волна;
+// новая задача вырастает из родителя с лёгким пружинящим отскоком
+function playChanges(view, { added, closed, parentOf }) {
+  if (!view.network || reducedMotion) return;
+  const now = performance.now();
+  for (const id of closed) {
+    view.effects.push({ id, kind: "flash", start: now, delay: 0, duration: 900 });
+    let parent = parentOf.get(id);
+    for (let step = 1; parent != null; step++, parent = parentOf.get(parent)) {
+      view.effects.push({ id: parent, kind: "pulse", start: now, delay: step * 140, duration: 700 });
+    }
+  }
+  for (const id of added) view.effects.push({ id, kind: "grow", start: now, delay: 0, duration: 650 });
+  if (view.effects.length && !view.effectFrame) view.effectFrame = requestAnimationFrame(() => effectStep(view));
+}
+
+// Пружинящее замедление: проскакивает чуть дальше цели и возвращается
+function easeOutBack(q) {
+  const c1 = 1.70158;
+  return 1 + (c1 + 1) * (q - 1) ** 3 + c1 * (q - 1) ** 2;
+}
+
+// Кадр эффектов отклика: цвет и размер узлов по прогрессу каждого эффекта
+function effectStep(view) {
+  const now = performance.now();
+  const moss = cssVar("--moss");
+  const updates = [];
+  view.effects = view.effects.filter((effect) => {
+    const p = (now - effect.start - effect.delay) / effect.duration;
+    if (p < 0) return true;
+    const q = Math.min(1, p);
+    const base = view.baseColors.get(effect.id);
+    const size = view.baseSizes.get(effect.id);
+    if (base === undefined || !view.nodes.get(effect.id)) return false;
+    const fade = (1 - q) ** 2;
+    if (effect.kind === "flash") {
+      updates.push({ id: effect.id, color: solidColor(mixColor(base, moss, fade)), size: size * (1 + 0.9 * fade) });
+    } else if (effect.kind === "pulse") {
+      updates.push({ id: effect.id, color: solidColor(mixColor(base, moss, 0.6 * fade)), size: size * (1 + 0.25 * fade) });
+    } else {
+      updates.push({ id: effect.id, size: Math.max(0.5, size * easeOutBack(q)) });
+    }
+    return p < 1;
+  });
+  view.nodes.update(updates);
+  view.effectFrame = view.effects.length ? requestAnimationFrame(() => effectStep(view)) : null;
+}
+
+// Переключатель «Живой граф» (дыхание); помнится в браузере
+const breathingInput = document.getElementById("graph-breathing");
+try { if (localStorage.getItem("graphBreathing") === "false") breathing = false; } catch {}
+breathingInput.checked = breathing;
+breathingInput.addEventListener("change", () => {
+  breathing = breathingInput.checked;
+  try { localStorage.setItem("graphBreathing", breathing); } catch {}
+});
+
+// Дыхание: раз в BREATH_MS узлы получают едва заметный случайный толчок — граф никогда не замирает
+setInterval(() => {
+  const network = graphView.network;
+  if (!breathing || !network || document.hidden || document.body.dataset.view !== "graph") return;
+  const velocities = network.physics?.physicsBody?.velocities;
+  if (!velocities) return;
+  for (const id of graphView.nodes.getIds()) {
+    const v = velocities[id];
+    if (!v) continue;
+    v.x += (Math.random() - 0.5) * BREATH_FORCE;
+    v.y += (Math.random() - 0.5) * BREATH_FORCE;
+  }
+  network.startSimulation();
+}, BREATH_MS);
 
 // Сколько закрытых задач спрятано внутри свёрнутых веток (при включённых «Законченных»)
 function hiddenDoneCount(trees) {
