@@ -26,3 +26,26 @@ CREATE TABLE IF NOT EXISTS tasks (
 
 -- Быстрый поиск детей узла
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
+
+-- Награды milestone: название и цена в баллах
+CREATE TABLE IF NOT EXISTS rewards (
+    id            INTEGER PRIMARY KEY,
+    milestone_id  INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    title         TEXT NOT NULL,
+    cost          INTEGER NOT NULL CHECK (cost > 0),
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+-- Журнал баллов: каждое начисление и списание; баланс milestone = сумма amount
+CREATE TABLE IF NOT EXISTS points (
+    id            INTEGER PRIMARY KEY,
+    milestone_id  INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    amount        INTEGER NOT NULL,
+    reason        TEXT NOT NULL CHECK (reason IN ('task_done', 'task_reopened', 'reward')),
+    task_id       INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
+    reward_id     INTEGER REFERENCES rewards(id) ON DELETE SET NULL,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_points_milestone ON points(milestone_id);
+CREATE INDEX IF NOT EXISTS idx_rewards_milestone ON rewards(milestone_id);

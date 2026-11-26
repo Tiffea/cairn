@@ -33,6 +33,7 @@
 
   <!-- Список: дерево milestones -->
   <main id="view-list">
+    <nav id="list-crumbs" class="list-crumbs"></nav>
     <div id="add-milestone-slot"></div>
     <div id="tree"></div>
   </main>
@@ -61,6 +62,14 @@
         <label class="panel-option">
           <input type="checkbox" id="graph-show-done"> Законченные задачи
         </label>
+        <div class="panel-option">
+          Подписи снизу:
+          <span class="stepper">
+            <button id="labels-minus" aria-label="Меньше">−</button>
+            <span id="labels-value"></span>
+            <button id="labels-plus" aria-label="Больше">+</button>
+          </span>
+        </div>
       </details>
     </div>
   </aside>
@@ -71,6 +80,7 @@
     <button data-action="collapse"></button>
     <button data-action="branch-done"></button>
     <button data-action="separate">Показать отдельно</button>
+    <button data-action="tree">Дерево вправо</button>
   </div>
 
   <!-- Меню действий задачи (одно на страницу) -->

@@ -4,6 +4,8 @@ const menuEl = document.getElementById("menu");
 const POINTS = [0, 1, 2, 3, 5, 8, 13];
 const collapsed = new Set(loadSet("collapsed"));
 const treeListeners = [];
+const listCrumbsEl = document.getElementById("list-crumbs");
+let listFocusId = null;
 const themeListeners = [];
 let currentTrees = [];
 let menuTask = null;
@@ -143,9 +145,25 @@ async function loadTree() {
 
 // Нарисовать список и оповестить другие виды по уже загруженным деревьям
 function renderAll() {
-  treeEl.replaceChildren(...currentTrees.map((tree) => renderNode(tree, 0)));
-  if (!currentTrees.length) treeEl.append(el("p", "empty", "Пока нет milestones"));
+  renderList();
   for (const listener of treeListeners) listener(currentTrees);
+}
+
+// Список: все milestones или только выбранная задача с её детьми (listFocusId) и путём сверху
+function renderList() {
+  listCrumbsEl.replaceChildren();
+  if (listFocusId === null) {
+    treeEl.replaceChildren(...currentTrees.map((tree) => renderNode(tree, 0)));
+    if (!currentTrees.length) treeEl.append(el("p", "empty", "Пока нет milestones"));
+    return;
+  }
+  const found = findTask(currentTrees, listFocusId);
+  if (!found) {
+    treeEl.replaceChildren(el("p", "empty", currentTrees.length ? "Задача не найдена" : ""));
+    return;
+  }
+  listCrumbsEl.replaceChildren(...crumbs(currentTrees, listFocusId, "Все", "#/list", (id) => `#/list/${id}`));
+  treeEl.replaceChildren(renderNode(found.task, found.depth, found.maxW));
 }
 
 // Применить тему: атрибут на <html>, иконка кнопки, перерисовка цветов
@@ -163,11 +181,17 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
   applyTheme(theme);
 });
 
-// Переключить вид по адресу (#/list, #/graph, #/graph/<id>, #/branch/<id>); «назад» браузера работает сам
+// Переключить вид по адресу (#/list, #/list/<id>, #/graph, #/graph/<id>, #/branch/<id>); «назад» браузера работает сам
 function route() {
   const branch = location.hash.match(/^#\/branch\/(\d+)$/);
   const graph = location.hash.match(/^#\/graph(?:\/(\d+))?$/);
+  const list = location.hash.match(/^#\/list\/(\d+)$/);
   const view = branch ? "branch" : graph ? "graph" : "list";
+  const focus = list ? Number(list[1]) : null;
+  if (view === "list" && focus !== listFocusId) {
+    listFocusId = focus;
+    renderList();
+  }
   document.body.dataset.view = view;
   for (const tab of document.querySelectorAll(".tab")) {
     tab.classList.toggle("active", tab.dataset.view === view);
@@ -297,6 +321,24 @@ function initShowDone() {
   });
   apply();
 }
+
+// Печатает ли сейчас пользователь: поле ввода, выпадающий список или редактор описания
+function isTyping(event) {
+  const target = event.target;
+  return target.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName);
+}
+
+// Горячие клавиши по физической клавише (работают в любой раскладке): G — граф, L — список, ⌘G — граф
+document.addEventListener("keydown", (event) => {
+  if ((event.metaKey || event.ctrlKey) && event.code === "KeyG") {
+    event.preventDefault();
+    location.hash = "#/graph";
+    return;
+  }
+  if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || isTyping(event)) return;
+  if (event.code === "KeyG") location.hash = "#/graph";
+  if (event.code === "KeyL") location.hash = "#/list";
+});
 
 window.addEventListener("hashchange", route);
 document.addEventListener("DOMContentLoaded", route);

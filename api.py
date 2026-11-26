@@ -1,5 +1,6 @@
 from flask import Blueprint, abort, request
 
+import points
 from db import get_db
 from progress import build_tree
 
@@ -26,16 +27,6 @@ UPDATE tasks SET status = 'done', done_at = datetime('now')
 WHERE id IN (SELECT id FROM sub) AND status = 'open'
 """
 
-REOPEN_ANCESTORS_SQL = """
-WITH RECURSIVE up AS (
-    SELECT id, parent_id FROM tasks WHERE id = ?
-    UNION ALL
-    SELECT t.id, t.parent_id FROM tasks t JOIN up u ON t.id = u.parent_id
-)
-UPDATE tasks SET status = 'open', done_at = NULL
-WHERE id IN (SELECT id FROM up) AND status = 'done'
-"""
-
 
 # Ответ 400 с текстом ошибки
 def bad_request(message):
@@ -54,10 +45,13 @@ def list_milestones():
     rows = get_db().execute("SELECT * FROM tasks").fetchall()
     roots = sorted((r for r in rows if r["parent_id"] is None),
                    key=lambda r: (r["position"], r["id"]))
+    balances = points.balances(get_db())
     result = []
     for root in roots:
         tree = build_tree(rows, root["id"])
-        result.append({key: tree[key] for key in SUMMARY})
+        summary = {key: tree[key] for key in SUMMARY}
+        summary["points"] = balances.get(root["id"], 0)
+        result.append(summary)
     return result
 
 
@@ -103,7 +97,7 @@ def create_task():
             "VALUES (?, ?, ?, ?, ?)",
             (parent_id, title, data.get("description"), story_points, position))
         if parent_id is not None:
-            db.execute(REOPEN_ANCESTORS_SQL, (parent_id,))
+            points.reopen_chain(db, parent_id)
 
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(task), 201
@@ -139,11 +133,13 @@ def close_task(task_id):
     if open_count and data.get("force") is not True:
         return {"error": "внутри есть открытые задачи", "open_descendants": open_count}, 409
 
-    # Закрыть узел вместе со всеми открытыми потомками
+    # Закрыть узел вместе со всеми открытыми потомками; листья кладут вес в копилку milestone
     with db:
         if actual_points is not None:
             db.execute("UPDATE tasks SET actual_points = ? WHERE id = ?", (actual_points, task_id))
+        leaves = points.open_leaves(db, task_id)
         db.execute(CLOSE_SUBTREE_SQL, (task_id,))
+        points.credit(db, leaves)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
@@ -159,7 +155,7 @@ def reopen_task(task_id):
         return bad_request("задача уже открыта")
 
     with db:
-        db.execute(REOPEN_ANCESTORS_SQL, (task_id,))
+        points.reopen_chain(db, task_id)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
@@ -241,7 +237,7 @@ def move_task(task_id):
         db.execute("UPDATE tasks SET parent_id = ?, position = ? WHERE id = ?",
                    (parent_id, position, task_id))
         if parent_id is not None and any(row["status"] == "open" for row in subtree):
-            db.execute(REOPEN_ANCESTORS_SQL, (parent_id,))
+            points.reopen_chain(db, parent_id)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 

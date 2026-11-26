@@ -19,6 +19,9 @@ let graphMenuView = null;
 let branchRootId = null;
 let graphFilterId = null;
 let panelPinned = false;
+const LABEL_STEPS = [0, 1, 2, 3, 4, 5, Infinity];
+let labelLevels = Infinity;
+let heights = new Map();
 
 // Общие настройки: точки, тонкие прямые линии, подсветка при наведении
 const BASE_OPTIONS = {
@@ -247,13 +250,21 @@ function milestoneSize(task) {
   return 10 + 3 * Math.sqrt(milestoneMass(task));
 }
 
+// Высота узла — сколько уровней под ним до самого дальнего листа (лист — 0)
+function heightOf(task) {
+  if (!heights.has(task.id)) {
+    heights.set(task.id, task.children.length ? 1 + Math.max(...task.children.map(heightOf)) : 0);
+  }
+  return heights.get(task.id);
+}
+
 // Узел vis: светло-серый milestone, серые задачи, тёмно-зелёные законченные, размер по весу; у свёрнутых — «+N»
 function toVisNode({ task, depth, maxW }) {
   const look = nodeLook(task, depth, maxW);
   const hidden = graphCollapsed.has(task.id) ? countNodes(task) - 1 : 0;
   return {
     id: task.id,
-    label: hidden ? `${task.title} (+${hidden})` : task.title,
+    label: heightOf(task) < labelLevels ? (hidden ? `${task.title} (+${hidden})` : task.title) : "",
     size: look.root ? milestoneSize(task) : 3 + 7 * look.k,
     color: solidColor(look.color),
     font: { color: cssVar("--muted") },
@@ -268,13 +279,14 @@ function toVisEdge({ task, parentId }) {
     from: parentId,
     to: task.id,
     dashes: done,
-    color: { color: cssVar("--edge"), opacity: done ? 0.4 : 1,
+    color: { color: cssVar("--edge"), opacity: done ? 0.7 : 1,
              hover: cssVar("--fill"), highlight: cssVar("--fill") },
   };
 }
 
 // Посчитать новый состав вида и запомнить его задачи
 function computeView(view, starts) {
+  heights = new Map();
   const visible = visibleTasks(starts);
   view.tasks = new Map(visible.map((item) => [item.task.id, item.task]));
   const nodes = visible.map(toVisNode);
@@ -292,12 +304,24 @@ function syncData(data, items) {
   data.update(items);
 }
 
+// Новые узлы ставим в точку родителя — вырастают из него, а не появляются где попало
+function placeNewNearParents(view, visible, nodes) {
+  const parentOf = new Map(visible.map((item) => [item.task.id, item.parentId]));
+  for (const node of nodes) {
+    const parentId = parentOf.get(node.id);
+    if (!view.nodes.get(node.id) && parentId !== null && view.nodes.get(parentId)) {
+      Object.assign(node, view.network.getPosition(parentId));
+    }
+  }
+}
+
 // Перерисовать вид сразу; при первом наполнении — вписать в экран
 function updateView(view, starts) {
   if (!view.network) return;
   view.animation++;
   const { visible, nodes, edges } = computeView(view, starts);
   view.depths = new Map(visible.map((item) => [item.task.id, item.depth]));
+  placeNewNearParents(view, visible, nodes);
   syncData(view.nodes, nodes);
   syncData(view.edges, edges);
   if (view.needsFit && visible.length) {
@@ -369,20 +393,25 @@ function branchStarts(trees) {
   return found ? [found] : [];
 }
 
-// Хлебные крошки: «Граф › Milestone › … › Ветка», каждая часть — ссылка на свой уровень
-function renderBreadcrumbs(trees) {
-  const path = findPath(trees, branchRootId);
+// Хлебные крошки: «Начало › Milestone › … › Узел»; каждая часть — ссылка (href строит hrefFor)
+function crumbs(trees, id, startText, startHref, hrefFor) {
+  const path = findPath(trees, id);
   const link = (text, href) => {
     const a = el("a", "", text);
     a.href = href;
     return a;
   };
-  const parts = [link("Граф", "#/graph")];
-  if (!path) parts.push(el("span", "current", "Ветка не найдена"));
+  const parts = [link(startText, startHref)];
+  if (!path) parts.push(el("span", "current", "Задача не найдена"));
   else path.forEach((task, i) => parts.push(i === path.length - 1
     ? el("span", "current", task.title)
-    : link(task.title, `#/branch/${task.id}`)));
-  breadcrumbsEl.replaceChildren(...parts.flatMap((part, i) => i ? [el("span", "sep", "›"), part] : [part]));
+    : link(task.title, hrefFor(task.id))));
+  return parts.flatMap((part, i) => i ? [el("span", "sep", "›"), part] : [part]);
+}
+
+// Путь на странице ветки
+function renderBreadcrumbs(trees) {
+  breadcrumbsEl.replaceChildren(...crumbs(trees, branchRootId, "Граф", "#/graph", (id) => `#/branch/${id}`));
 }
 
 // Текущий видимый граф: общий или страница ветки
@@ -410,7 +439,7 @@ function renderMilestones(trees) {
     open.title = "Показать отдельно";
     open.addEventListener("click", (event) => {
       event.stopPropagation();
-      location.hash = `#/branch/${tree.id}`;
+      location.hash = `#/list/${tree.id}`;
     });
     item.append(open);
     item.addEventListener("mouseenter", () => glowBranch(activeView(), tree.id));
@@ -440,8 +469,6 @@ async function showGraph(id = null) {
   }
   if (graphFilterId !== id) {
     graphFilterId = id;
-    graphView.nodes.clear();
-    graphView.edges.clear();
     graphView.needsFit = true;
   }
   refreshGraphs();
@@ -483,7 +510,7 @@ function openGraphMenu(view, task, point) {
   buttons.collapse.disabled = !task.children.length;
   buttons["branch-done"].textContent = branchShowDone.has(task.id) ? "Скрыть сделанные" : "Показать сделанные";
   buttons["branch-done"].disabled = !task.children.length;
-  buttons.separate.disabled = task.id === branchRootId && view === branchView;
+  buttons.tree.disabled = !task.children.length || (view === branchView && task.id === branchRootId);
 
   const rect = view.el.getBoundingClientRect();
   graphMenuEl.hidden = false;
@@ -504,7 +531,7 @@ function toggleInSet(set, key, id) {
   saveSet(key, set);
 }
 
-// Пункты меню: открыть, свернуть/развернуть (по звену), показать/скрыть сделанные, показать отдельно
+// Пункты меню: открыть, свернуть/развернуть, показать/скрыть сделанные, показать отдельно (список), дерево вправо
 graphMenuEl.addEventListener("click", (event) => {
   const action = event.target.dataset.action;
   const task = graphMenuTask;
@@ -513,6 +540,10 @@ graphMenuEl.addEventListener("click", (event) => {
   if (!task || !action) return;
   if (action === "open") return openEditor(task);
   if (action === "separate") {
+    location.hash = `#/list/${task.id}`;
+    return;
+  }
+  if (action === "tree") {
     location.hash = `#/branch/${task.id}`;
     return;
   }
@@ -534,6 +565,25 @@ graphShowDoneEl.addEventListener("change", () => {
   try { localStorage.setItem("graphShowDone", graphShowDoneEl.checked); } catch {}
   refreshGraphs();
 });
+
+// Подписи снизу: показывать названия только у последних N уровней (считая от листьев); помнится в браузере
+function renderLabelLevels() {
+  document.getElementById("labels-value").textContent = labelLevels === Infinity ? "все" : labelLevels;
+}
+function stepLabelLevels(delta) {
+  const i = LABEL_STEPS.indexOf(labelLevels);
+  labelLevels = LABEL_STEPS[Math.min(LABEL_STEPS.length - 1, Math.max(0, i + delta))];
+  try { localStorage.setItem("graphLabelLevels", labelLevels); } catch {}
+  renderLabelLevels();
+  refreshGraphs();
+}
+try {
+  const saved = localStorage.getItem("graphLabelLevels");
+  if (saved !== null) labelLevels = saved === "Infinity" ? Infinity : Number(saved);
+} catch {}
+renderLabelLevels();
+document.getElementById("labels-minus").addEventListener("click", () => stepLabelLevels(-1));
+document.getElementById("labels-plus").addEventListener("click", () => stepLabelLevels(1));
 
 // Панель: открывается при наведении на ⚙; клик закрепляет/открепляет (на телефоне — открыть/закрыть)
 try { panelPinned = localStorage.getItem("panelPinned") === "true"; } catch {}

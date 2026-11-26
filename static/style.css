@@ -12,7 +12,7 @@
   --stone: #8aa1b4;
   --node: #5f7e97;
   --moss: #addb67;
-  --done: #3e6b2c;
+  --done: #5e8c3c;
   color-scheme: dark;
 }
 
@@ -100,6 +100,14 @@ body:not([data-view="list"]) .for-list { display: none; }
 .crumbs .sep { margin: 0 6px; opacity: 0.6; }
 .crumbs .current { color: var(--text); }
 
+/* Путь над списком в режиме «показать отдельно» */
+.list-crumbs { color: var(--muted); font-size: 14px; margin-bottom: 8px; }
+.list-crumbs:empty { display: none; }
+.list-crumbs a { color: var(--muted); text-decoration: none; }
+.list-crumbs a:hover { color: var(--text); }
+.list-crumbs .sep { margin: 0 6px; opacity: 0.6; }
+.list-crumbs .current { color: var(--text); }
+
 /* Панель настроек графа справа */
 body[data-view="list"] #graph-panel { display: none; }
 .graph-panel {
@@ -120,6 +128,13 @@ body[data-view="list"] #graph-panel { display: none; }
 .panel-body summary { cursor: pointer; font-weight: 600; padding: 4px 0; }
 .panel-body details + details { border-top: 1px solid var(--line); margin-top: 6px; padding-top: 6px; }
 .panel-option { display: flex; align-items: center; gap: 8px; padding: 6px; cursor: pointer; user-select: none; }
+.stepper { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+.stepper button {
+  width: 24px; height: 24px; border-radius: 6px; cursor: pointer;
+  background: var(--bg); border: 1px solid var(--line);
+}
+.stepper button:hover { border-color: var(--fill); }
+#labels-value { min-width: 28px; text-align: center; font-variant-numeric: tabular-nums; }
 .milestone-list { list-style: none; margin: 4px 0; padding: 0; }
 .milestone-list li {
   display: grid; grid-template-columns: 10px 1fr auto; gap: 8px; align-items: center;
