@@ -189,6 +189,16 @@ function renderCheck(task) {
   return check;
 }
 
+// Задача, у которой строка действий закреплена открытой (после клика по ней); снимается, когда мышь уходит
+let pinnedActionsId = null;
+document.addEventListener("pointermove", (event) => {
+  if (pinnedActionsId === null) return;
+  const row = event.target.closest?.(".row");
+  if (row && row.closest(".node")?.dataset.id === String(pinnedActionsId)) return;
+  pinnedActionsId = null;
+  document.querySelectorAll(".row.actions-pinned").forEach((r) => r.classList.remove("actions-pinned"));
+});
+
 // Оценка прямо в строке (у открытых листьев): ряд 1–5, появляется при наведении, выбор сохраняется сразу
 function renderRowPoints(task) {
   const cell = el("span", "row-sp");
@@ -290,8 +300,11 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
-  // Действия — отдельной строкой под названием: подзадача, оценка, удалить
+  // Действия — отдельной строкой под названием: подзадача, оценка, удалить.
+  // После клика по ним строка остаётся раскрытой и после перерисовки списка, пока мышь не уйдёт с задачи
   const actions = el("div", "row-actions");
+  actions.addEventListener("pointerdown", () => { pinnedActionsId = task.id; });
+  if (task.id === pinnedActionsId) row.classList.add("actions-pinned");
   actions.append(renderAddSub(task), renderRowPoints(task), renderDelete(task));
   row.append(renderArrow(task, node), renderCheck(task), titleCell, bar, percent, actions);
   node.append(row);
