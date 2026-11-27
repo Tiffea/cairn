@@ -193,6 +193,7 @@ function renderCheck(task) {
 function renderRowPoints(task) {
   const cell = el("span", "row-sp");
   if (task.children.length || task.status === "done") return cell;
+  cell.append(el("span", "row-sp-label", "оценка"));
   const picker = createSegmented(el("span"), SCALE.map((p) => ({ value: p, label: String(p) })), (value) => {
     act(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { story_points: value } }));
   });
@@ -203,7 +204,7 @@ function renderRowPoints(task) {
 
 // Кнопка «✕»: удалить задачу (с подтверждением), видна при наведении на строку
 function renderDelete(task) {
-  const button = el("button", "row-delete", "✕");
+  const button = el("button", "row-delete", "✕ удалить");
   button.title = "Удалить";
   button.addEventListener("click", () => deleteTask(task));
   return button;
@@ -289,8 +290,10 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
-  row.append(renderArrow(task, node), renderCheck(task), titleCell,
-             bar, percent, renderAddSub(task), renderRowPoints(task), renderDelete(task));
+  // Действия — отдельной строкой под названием: подзадача, оценка, удалить
+  const actions = el("div", "row-actions");
+  actions.append(renderAddSub(task), renderRowPoints(task), renderDelete(task));
+  row.append(renderArrow(task, node), renderCheck(task), titleCell, bar, percent, actions);
   node.append(row);
 
   const children = el("div", "children");
@@ -549,7 +552,7 @@ function closeSubInput() {
 
 // Кнопка «+» в строке (видна при наведении): открыть поле новой подзадачи
 function renderAddSub(task) {
-  const button = el("button", "add-sub", "+");
+  const button = el("button", "add-sub", "+ подзадача");
   button.title = "Добавить подзадачу";
   button.addEventListener("click", () => openSubInput(task.id));
   return button;
