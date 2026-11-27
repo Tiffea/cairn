@@ -205,7 +205,7 @@ nav { display: flex; align-items: center; }
 .bar.bar-off, .percent.pct-off { visibility: hidden; }
 /* Шкала чек-листа из описания: короткая и чуть толще, цветом мха, без процента цифрами */
 .bar.bar-checklist { width: 72px; height: 8px; border-radius: 4px; justify-self: end; }
-.bar.bar-checklist .fill { background: var(--moss); }
+.bar.bar-checklist .fill { background: color-mix(in srgb, var(--fill) 65%, var(--muted)); }
 .percent.pct-checklist { visibility: hidden; }
 .fill { height: 100%; background: var(--fill); }
 .percent { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
@@ -524,12 +524,17 @@ body.sidebar .graph-panel { top: 16px; }
 
 /* Счётчик мультизадачи «3/5 +1» рядом с названием */
 .repeat-pill {
-  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px;
-  border: 1px solid var(--moss); border-radius: 999px; background: none; cursor: pointer;
-  color: var(--moss); font-size: 12px; font-variant-numeric: tabular-nums; user-select: none;
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 1px 3px 1px 8px;
+  border: 1px solid var(--line); border-radius: 999px; background: none; cursor: pointer;
+  color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; user-select: none;
+  transition: border-color 0.12s;
 }
-.repeat-plus { padding: 0 6px; border-radius: 999px; background: var(--moss); color: var(--bg); font-weight: 600; }
-.repeat-pill:hover .repeat-plus { filter: brightness(1.1); }
+.repeat-plus {
+  padding: 0 6px; border-radius: 999px; font-weight: 600;
+  background: color-mix(in srgb, var(--fill) 22%, transparent); color: var(--text);
+}
+.repeat-pill:hover { border-color: var(--fill); }
+.repeat-pill:hover .repeat-plus { background: color-mix(in srgb, var(--fill) 40%, transparent); }
 .done .repeat-pill { opacity: 0.7; padding-right: 8px; }
 .repeat-input {
   width: 56px; padding: 2px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
