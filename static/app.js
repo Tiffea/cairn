@@ -133,6 +133,14 @@ function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
+// Русское окончание по числу: 1 день, 3 дня, 5 дней, 11 дней, 21 день
+function plural(n, one, few, many) {
+  const mod10 = n % 10, mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return one;
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
+  return many;
+}
+
 // Срок словами: «сегодня», «завтра», «вчера» или «5 дек»; и сколько дней осталось (отрицательно — просрочено)
 function describeDue(iso) {
   const today = new Date();
@@ -142,7 +150,9 @@ function describeDue(iso) {
   const days = Math.round((due - today) / 86400000);
   const words = { 0: "сегодня", 1: "завтра", [-1]: "вчера" };
   const months = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
-  const text = words[days] ?? `${d} ${months[m - 1]}${y !== today.getFullYear() ? ` ${y}` : ""}`;
+  // До двух недель — сколько осталось («ещё 3 дня»), дальше — дата
+  const left = days >= 2 && days <= 14 ? `ещё ${days} ${plural(days, "день", "дня", "дней")}` : null;
+  const text = words[days] ?? left ?? `${d} ${months[m - 1]}${y !== today.getFullYear() ? ` ${y}` : ""}`;
   return { text, days };
 }
 
