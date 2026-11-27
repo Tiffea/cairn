@@ -75,6 +75,8 @@ async function ensureNetwork(view) {
   view.network.on("click", (params) => onGraphClick(view, params));
   // Двойной клик по узлу — открыть задачу в редакторе
   view.network.on("doubleClick", (params) => {
+    clearTimeout(graphClickTimer);
+    closeGraphAdd();
     const task = params.nodes.length ? view.tasks.get(params.nodes[0]) : null;
     if (task) openEditor(task);
   });
@@ -88,7 +90,7 @@ async function ensureNetwork(view) {
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
-  view.network.on("dragStart", closeGraphMenu);
+  view.network.on("dragStart", () => { closeGraphMenu(); closeGraphAdd(); });
   view.network.on("zoom", closeGraphMenu);
   view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
   view.network.on("blurNode", () => { glowBranch(view, null); showFullName(view, null); });
@@ -711,9 +713,11 @@ async function showGraph(id = null) {
 
 // Клик по узлу: Alt + клик — свернуть/развернуть ветку (обычный клик ничего не делает,
 // открыть — двойным); по пустому месту — закрыть меню
+let graphClickTimer = null;
 function onGraphClick(view, params) {
   closeGraphMenu();
-  if (!params.nodes.length) return;
+  clearTimeout(graphClickTimer);
+  if (!params.nodes.length) return closeGraphAdd();
   const task = view.tasks.get(params.nodes[0]);
   if (!task) return;
   if (params.event.srcEvent?.altKey) {
@@ -721,8 +725,70 @@ function onGraphClick(view, params) {
     toggleInSet(graphCollapsed, "graphCollapsed", task.id);
     updateViewAnimated(view, graphStarts(currentTrees), true);
     renderCollapsedNote(currentTrees);
+    return;
   }
+  // Обычный клик — строка новой подзадачи у узла (пауза, чтобы двойной клик успел открыть редактор)
+  graphClickTimer = setTimeout(() => openGraphAdd(view, task.id), 250);
 }
+
+// --- Новая подзадача прямо на графе: строка ввода рядом с узлом ---
+const graphAddEl = el("form", "graph-add");
+const graphAddInput = el("input");
+graphAddInput.autocomplete = "off";
+graphAddEl.append(el("span", "sub-plus", "+"), graphAddInput);
+graphAddEl.hidden = true;
+document.body.append(graphAddEl);
+let graphAddParent = null;
+
+function placeGraphAdd(view) {
+  const pos = view.network.getPositions([graphAddParent])[graphAddParent];
+  if (!pos) return closeGraphAdd();
+  const point = view.network.canvasToDOM(pos);
+  const rect = view.el.getBoundingClientRect();
+  const width = graphAddEl.offsetWidth || 300;
+  graphAddEl.style.left = `${Math.max(8, Math.min(rect.left + point.x + 14, innerWidth - width - 8))}px`;
+  graphAddEl.style.top = `${Math.max(8, rect.top + point.y + 14)}px`;
+}
+
+function openGraphAdd(view, taskId) {
+  const found = findTask(currentTrees, taskId);
+  if (!found) return;
+  graphAddParent = taskId;
+  graphAddInput.placeholder = `Новая подзадача в «${found.task.title}» — Enter`;
+  graphAddInput.value = "";
+  graphAddEl.hidden = false;
+  placeGraphAdd(view);
+  graphAddInput.focus();
+}
+
+function closeGraphAdd() {
+  graphAddEl.hidden = true;
+  graphAddParent = null;
+}
+
+graphAddEl.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  if (graphAddParent === null || !graphAddInput.value.trim()) return;
+  const parentId = graphAddParent;
+  try {
+    // ветку разворачиваем, чтобы новый узел было видно
+    if (graphCollapsed.has(parentId)) toggleInSet(graphCollapsed, "graphCollapsed", parentId);
+    await createChildFromText(parentId, graphAddInput.value);
+    graphAddInput.value = "";
+    await loadTree();
+    setTimeout(() => { if (graphAddParent === parentId) placeGraphAdd(graphView); }, 300);
+    graphAddInput.focus();
+  } catch (err) {
+    alert(err.message);
+  }
+});
+graphAddInput.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") { event.stopPropagation(); closeGraphAdd(); }
+});
+document.addEventListener("pointerdown", (event) => {
+  if (!graphAddEl.hidden && !graphAddEl.contains(event.target) && !graphView.el.contains(event.target)) closeGraphAdd();
+}, true);
+window.addEventListener("hashchange", closeGraphAdd);
 
 // Закрыть меню задачи (при зуме, перетаскивании, клике по графу)
 function closeGraphMenu() {

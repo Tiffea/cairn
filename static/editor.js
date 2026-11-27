@@ -269,11 +269,38 @@ function renderRelated() {
   };
   const parts = [];
   if (parent) parts.push(el("div", "related-label", "Выше"), item(parent, "up"));
-  if (found.task.children.length) {
-    parts.push(el("div", "related-label", `Ниже · ${found.task.children.length}`),
-               ...found.task.children.map((child) => item(child, "down")));
-  }
-  relatedEl.replaceChildren(...(parts.length ? [el("div", "related-heading", "Связанные"), ...parts] : []));
+  parts.push(el("div", "related-label", found.task.children.length ? `Ниже · ${found.task.children.length}` : "Ниже"),
+             ...found.task.children.map((child) => item(child, "down")), relatedAddRow());
+  relatedEl.replaceChildren(el("div", "related-heading", "Связанные"), ...parts);
+}
+
+// Строка «+ Новая подзадача» под «Ниже»: Enter — создать, курсор остаётся для следующей
+function relatedAddRow() {
+  const form = el("form", "sub-input persistent related-add");
+  const input = el("input");
+  input.placeholder = "Новая подзадача — Enter · ! *3 x5 @5.12 :: …";
+  input.autocomplete = "off";
+  form.append(el("span", "sub-plus", "+"), input);
+  form.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const text = input.value;
+    if (!text.trim()) return;
+    try {
+      await flushSave();
+      await createChildFromText(editorTask.id, text);
+      await loadTree();
+      editorTask = findTask(currentTrees, editorTask.id).task;
+      renderRelated();
+      relatedEl.querySelector(".related-add input")?.focus();
+      setStatus("Подзадача добавлена");
+    } catch (err) {
+      setStatus(`Ошибка: ${err.message}`);
+    }
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && input.value) { event.stopPropagation(); input.value = ""; }
+  });
+  return form;
 }
 
 // «Где»: путь к задаче; клик — поиск нового родителя, выбор — перенос со всей веткой

@@ -389,3 +389,14 @@ window.addEventListener("keydown", (event) => {
   event.preventDefault();
   event.stopImmediatePropagation();
 }, true);
+
+
+// Создать подзадачу из строки с умным синтаксисом (! *3 x5 @5.12 :: …) — для редактора и графа
+async function createChildFromText(parentId, text) {
+  const parsed = parseQuick(text);
+  if (!parsed.title) return null;
+  return api("/tasks", { method: "POST", body: {
+    title: parsed.title, parent_id: parentId, done_criteria: parsed.criteria, priority: parsed.priority,
+    story_points: parsed.points ?? 1, repeat_target: parsed.repeat, due_date: parsed.due,
+  } });
+}

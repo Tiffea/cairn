@@ -661,6 +661,15 @@ body.compact #view-materials { padding-top: 64px; }
 .related-item.done .related-title { text-decoration: line-through; color: var(--muted); }
 .related-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .related-meta { color: var(--muted); font-size: 12px; }
+.related-add { margin: 2px 0 0 18px; }
+/* Строка новой подзадачи рядом с узлом графа */
+.graph-add {
+  position: fixed; z-index: 60; display: flex; align-items: center; gap: 8px; width: min(340px, calc(100vw - 16px));
+  padding: 6px 10px; background: var(--panel); border: 1px solid var(--fill); border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.graph-add[hidden] { display: none; }
+.graph-add input { flex: 1; min-width: 0; border: 0; background: none; outline: none; font-size: 14px; }
 
 /* Свойства задачи в редакторе: две колонки — подпись и значение */
 .props {
