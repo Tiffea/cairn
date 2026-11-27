@@ -399,7 +399,17 @@ body.compact #view-board { padding-top: 64px; }
 .col-role {
   padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; white-space: nowrap;
 }
-.card.topic { border-left: 3px solid var(--fill); }
+/* Колонка тем и карточки-темы — отдельный стиль, чтобы большие задачи сразу отличались */
+.board-col.topic-col {
+  background: linear-gradient(180deg, color-mix(in srgb, var(--fill) 10%, var(--panel)), var(--panel) 160px);
+  border-color: color-mix(in srgb, var(--fill) 40%, var(--line));
+}
+.board-col.topic-col .col-title::before { content: "◆ "; color: var(--fill); }
+.card.topic { padding: 10px 12px; border-left: 3px solid var(--fill); background: color-mix(in srgb, var(--fill) 6%, var(--bg)); }
+.card.topic .card-title { font-weight: 600; font-size: 15px; }
+.card-progress { height: 5px; margin-top: 8px; border-radius: 3px; background: var(--bar); overflow: hidden; }
+.card-progress-fill { height: 100%; background: var(--fill); }
+.board-col.done-col { opacity: 0.85; }
 .take-done > span:first-child { text-decoration: line-through; color: var(--muted); }
 .col-count { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
 .col-count.full { color: var(--soft-red); font-weight: 600; }

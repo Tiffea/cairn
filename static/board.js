@@ -58,7 +58,8 @@ function renderBoard() {
 
 // Колонка: заголовок (название, «2/3», меню ⋯), карточки, «+ взять задачу»
 function renderColumn(column) {
-  const col = el("section", column.is_done ? "board-col done-col" : "board-col");
+  // Колонка тем выглядит иначе: в ней большие задачи с подзадачами
+  const col = el("section", `board-col${column.is_done ? " done-col" : ""}${column.role === "topic" ? " topic-col" : ""}`);
   col.dataset.id = column.id;
   const full = column.wip_limit && column.count >= column.wip_limit;
   const head = el("div", "col-head");
@@ -94,13 +95,20 @@ function renderCard(card) {
   item.append(title);
   if (card.path.length) item.append(el("div", "card-path", card.path.join(" › ")));
   const meta = el("div", "card-meta");
+  // Тема: крупнее, с полоской прогресса по подзадачам
   if (card.children) {
     item.classList.add("topic");
+    const progress = el("div", "card-progress");
+    const fill = el("div", "card-progress-fill");
+    fill.style.width = `${(card.children_done / card.children) * 100}%`;
+    progress.append(fill);
+    item.append(progress);
     meta.append(el("span", "card-repeat", `подзадачи ${card.children_done}/${card.children}`));
   }
   if (card.due_date) meta.append(renderDue(card));
   if (card.repeat_target) meta.append(el("span", "card-repeat", `${Math.min(card.repeat_done, card.repeat_target)}/${card.repeat_target}`));
-  meta.append(el("span", "card-sp", `${card.actual_points ?? card.story_points}`));
+  // Оценка — только у обычных задач (вес темы считается по подзадачам)
+  if (!card.children) meta.append(el("span", "card-sp", `${card.actual_points ?? card.story_points}`));
   item.append(meta);
   item.addEventListener("click", () => {
     if (item.dataset.dragged) { delete item.dataset.dragged; return; }
