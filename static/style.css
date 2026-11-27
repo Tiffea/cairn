@@ -552,10 +552,21 @@ body.compact #view-materials { padding-top: 64px; }
 .mat-meta { color: var(--muted); font-size: 12px; }
 .mat-tag { color: var(--deep-blue); font-size: 12px; }
 .mat-note { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
-.mat-add { display: flex; gap: 14px; padding: 4px 8px 6px 32px; }
+/* Строка быстрого добавления — как «Новая задача в …» в списке */
+.mat-add { display: flex; flex-direction: column; gap: 4px; padding: 2px 0 6px 24px; }
+.mat-add-line {
+  display: flex; align-items: center; gap: 10px; padding: 4px 8px; border: 1px solid transparent; border-radius: 8px;
+}
+.mat-add-line:hover { border-color: var(--line); }
+.mat-add-line:focus-within { border-color: var(--fill); background: var(--bg); }
+.mat-add-line .sub-plus { color: var(--muted); }
+.mat-add-line:focus-within .sub-plus { color: var(--fill); }
+.mat-add-input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 2px 0; font-size: 14px; }
+.mat-add-chips { display: flex; flex-wrap: wrap; gap: 6px; padding-left: 36px; }
+.mat-add-chips:empty { display: none; }
 /* В непустых папках строка добавления скрыта — открывается «+» в строке папки */
 .mat-children > .mat-add { display: none; }
-.mat-node.adding > .mat-children > .mat-add, .mat-node.empty > .mat-children > .mat-add { display: flex; }
+.mat-node.adding > .mat-children > .mat-add, .mat-node.is-empty > .mat-children > .mat-add { display: flex; }
 .mat-plus { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 6px;
   cursor: pointer; opacity: 0; transition: opacity 0.12s; }
 .mat-row:hover .mat-plus, .mat-node.adding > .mat-row .mat-plus { opacity: 1; }
@@ -563,7 +574,6 @@ body.compact #view-materials { padding-top: 64px; }
 @media (hover: none) { .mat-plus { opacity: 0.6; } }
 .mat-add-btn { border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); font-size: 13px; }
 .mat-add-btn:hover { color: var(--fill); }
-.mat-add .take-input { max-width: 520px; }
 .drop-here { outline: 2px dashed var(--fill); outline-offset: 2px; background: color-mix(in srgb, var(--fill) 8%, transparent); }
 .mat-menu { min-width: 340px; }
 .mat-field { width: 230px; font: inherit; font-size: 13px; resize: vertical; }

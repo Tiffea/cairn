@@ -86,6 +86,7 @@ function renderMaterials() {
   }
   makeDropTarget(root, null);
   materialsEl.replaceChildren(root);
+  refocusMaterialRow();
 }
 
 function renderMaterial(item, keep) {
@@ -144,10 +145,13 @@ function renderMaterial(item, keep) {
     plus.addEventListener("click", (event) => {
       event.stopPropagation();
       node.classList.remove("collapsed");
-      node.classList.toggle("adding");
+      node.classList.add("adding");
+      node.querySelector(":scope > .mat-children > .mat-add input.mat-add-input")?.focus();
     });
     row.append(plus);
-    if (!materialItems.some((i) => i.parent_id === item.id)) node.classList.add("empty");
+    if (!materialItems.some((i) => i.parent_id === item.id)) node.classList.add("is-empty");
+    // в папке только что добавляли — строка остаётся открытой для следующего
+    if (refocusMaterialParent === item.id) node.classList.add("adding");
     const children = el("div", "mat-children");
     children.append(...childrenOf(item.id).filter((i) => !keep || keep.has(i.id)).map((i) => renderMaterial(i, keep)));
     if (!keep) children.append(renderAddRow(item.id));
@@ -193,47 +197,93 @@ function showLightbox(item) {
   document.body.append(back);
 }
 
-// --- Добавление: «+ ссылка», «+ папка», «+ файл» внизу каждой папки и корня ---
+// --- Быстрое добавление, как в списке: постоянная строка внизу папки ---
+// Адрес → ссылка (дальше — название), иначе — папка; #тег — тег, «:: текст» — заметка.
+// ⌘V с картинкой/файлом — загрузить в эту папку. После Enter курсор остаётся в строке
+let refocusMaterialParent;
+
+function parseMaterial(text) {
+  let note = null;
+  const cut = text.indexOf("::");
+  if (cut >= 0) {
+    note = text.slice(cut + 2).trim() || null;
+    text = text.slice(0, cut);
+  }
+  const words = text.trim().split(/\s+/).filter(Boolean);
+  const tags = words.filter((w) => w.startsWith("#") && w.length > 1).map((w) => w.slice(1));
+  const rest = words.filter((w) => !(w.startsWith("#") && w.length > 1));
+  const first = rest[0] ?? "";
+  // Ссылка: http(s)://… или «домен.зона/…» без пробелов
+  const isUrl = /^[a-z][a-z0-9+.-]*:\/\//i.test(first) || /^[\w-]+(\.[\w-]+)+(\/\S*)?$/.test(first);
+  if (isUrl) {
+    const url = /^[a-z][a-z0-9+.-]*:\/\//i.test(first) ? first : `https://${first}`;
+    return { kind: "link", url, title: rest.slice(1).join(" ") || null, note, tags: tags.join(", ") || null };
+  }
+  return { kind: "folder", title: rest.join(" "), note, tags: tags.join(", ") || null };
+}
+
 function renderAddRow(parentId) {
-  const row = el("div", "mat-add");
-  const linkBtn = el("button", "mat-add-btn", "+ ссылка");
-  const folderBtn = el("button", "mat-add-btn", "+ папка");
+  const row = el("form", "mat-add");
+  row.dataset.parent = parentId ?? "root";
+  const input = el("input", "mat-add-input");
+  // Полная подсказка — только в корне; в папках — коротко
+  const folder = parentId !== null ? materialItems.find((i) => i.id === parentId) : null;
+  input.placeholder = folder ? `Добавить в «${folder.title}» — ссылка или папка`
+    : "Ссылка или название папки — Enter · #тег · :: заметка · ⌘V — файл";
+  input.autocomplete = "off";
+  const chips = el("div", "mat-add-chips");
   const fileBtn = el("label", "mat-add-btn", "+ файл");
   const fileInput = el("input");
   fileInput.type = "file";
   fileInput.multiple = true;
   fileInput.hidden = true;
   fileBtn.append(fileInput);
-  fileInput.addEventListener("change", () => uploadFiles([...fileInput.files], parentId));
-  linkBtn.addEventListener("click", () => openAddInput(row, parentId, "link"));
-  folderBtn.addEventListener("click", () => openAddInput(row, parentId, "folder"));
-  row.append(linkBtn, folderBtn, fileBtn);
+  fileInput.addEventListener("change", () => { refocusMaterialParent = parentId; uploadFiles([...fileInput.files], parentId); });
+
+  // Что распознано — под строкой
+  input.addEventListener("input", () => {
+    const text = input.value.trim();
+    if (!text) return chips.replaceChildren();
+    const parsed = parseMaterial(text);
+    const parts = [parsed.kind === "link" ? `🔗 ссылка ${linkHost(parsed.url)}${parsed.title ? ` — «${parsed.title}»` : ""}`
+                                          : `📁 папка «${parsed.title}»`];
+    if (parsed.tags) parts.push(parsed.tags.split(", ").map((t) => `#${t}`).join(" "));
+    if (parsed.note) parts.push(`заметка: ${parsed.note}`);
+    chips.replaceChildren(...parts.map((t) => el("span", "chip", t)));
+  });
+  row.addEventListener("submit", async (event) => {
+    event.preventDefault();
+    const parsed = parseMaterial(input.value);
+    if (parsed.kind === "folder" && !parsed.title) return;
+    refocusMaterialParent = parentId;
+    if (parentId !== null) materialsCollapsed.delete(parentId);
+    await materialsAct(() => api(`/milestones/${materialsMilestoneId}/materials`, {
+      method: "POST", body: { ...parsed, parent_id: parentId } }));
+  });
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Escape") { event.stopPropagation(); input.value = ""; chips.replaceChildren(); input.blur(); }
+  });
+  // Вставка картинки или файла из буфера обмена
+  input.addEventListener("paste", (event) => {
+    const files = [...(event.clipboardData?.files ?? [])];
+    if (!files.length) return;
+    event.preventDefault();
+    refocusMaterialParent = parentId;
+    uploadFiles(files.map((f, i) => (f.name && f.name !== "image.png" ? f
+      : new File([f], `вставка-${new Date().toISOString().slice(0, 19).replace(/[T:]/g, "-")}${i ? `-${i}` : ""}.${(f.type.split("/")[1] || "png")}`, { type: f.type }))), parentId);
+  });
+  const line = el("div", "mat-add-line");
+  line.append(el("span", "sub-plus", "+"), input, fileBtn);
+  row.append(line, chips);
   return row;
 }
 
-// Строка ввода: для ссылки — «адрес [название]», для папки — название; Enter — добавить, Esc — отмена
-function openAddInput(row, parentId, kind) {
-  const input = el("input", "take-input");
-  input.placeholder = kind === "link" ? "https://… и через пробел название (необязательно) — Enter" : "Название папки — Enter";
-  const restore = () => row.replaceWith(renderAddRow(parentId));
-  input.addEventListener("keydown", async (event) => {
-    if (event.key === "Escape") { event.stopPropagation(); restore(); return; }
-    if (event.key !== "Enter") return;
-    event.preventDefault();
-    const text = input.value.trim();
-    if (!text) return;
-    let body = { kind: "folder", title: text, parent_id: parentId };
-    if (kind === "link") {
-      let [url, ...rest] = text.split(/\s+/);
-      if (!/^[a-z]+:\/\//i.test(url)) url = `https://${url}`;
-      body = { kind: "link", url, title: rest.join(" ") || null, parent_id: parentId };
-    }
-    if (parentId !== null) materialsCollapsed.delete(parentId);
-    await materialsAct(() => api(`/milestones/${materialsMilestoneId}/materials`, { method: "POST", body }));
-  });
-  input.addEventListener("blur", () => setTimeout(() => row.isConnected && !input.value && restore(), 150));
-  row.replaceChildren(input);
-  input.focus();
+// После перерисовки вернуть курсор в ту строку, где добавляли
+function refocusMaterialRow() {
+  if (refocusMaterialParent === undefined) return;
+  const key = refocusMaterialParent ?? "root";
+  refocusMaterialParent = undefined;
+  materialsEl.querySelector(`.mat-add[data-parent="${key}"] input.mat-add-input`)?.focus();
 }
 
 async function uploadFiles(files, parentId) {
