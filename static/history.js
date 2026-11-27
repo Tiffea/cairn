@@ -63,7 +63,7 @@ resizeHandle.addEventListener("pointermove", (event) => {
 });
 resizeHandle.addEventListener("pointerup", () => document.body.classList.remove("resizing"));
 
-// Пластинки панели можно переставлять за ручку ⋮⋮; порядок помнится
+// Пластинки панели стоят в сохранённом порядке (переставлять больше нельзя)
 const headerEl = document.querySelector("header");
 const DEFAULT_PLATES = ["brand", "actions", "nav", "history", "footer"];
 
@@ -89,37 +89,6 @@ function arrangePlates(order) {
 function applyPlateOrder() {
   arrangePlates(savedPlateOrder());
 }
-
-// Перетаскивание: пластинка встаёт выше или ниже той, над серединой которой курсор
-let movingPlate = null;
-headerEl.addEventListener("pointerdown", (event) => {
-  const grip = event.target.closest(".plate-grip");
-  if (!grip) return;
-  event.preventDefault();
-  movingPlate = grip.parentElement;
-  movingPlate.classList.add("dragging");
-  document.body.classList.add("plate-moving");
-  headerEl.setPointerCapture(event.pointerId);
-});
-headerEl.addEventListener("pointermove", (event) => {
-  if (!movingPlate) return;
-  for (const plate of plateEls()) {
-    if (plate === movingPlate) continue;
-    const rect = plate.getBoundingClientRect();
-    if (event.clientY > rect.top && event.clientY < rect.bottom) {
-      const after = event.clientY > rect.top + rect.height / 2;
-      headerEl.insertBefore(movingPlate, after ? plate.nextSibling : plate);
-      break;
-    }
-  }
-});
-headerEl.addEventListener("pointerup", () => {
-  if (!movingPlate) return;
-  movingPlate.classList.remove("dragging");
-  document.body.classList.remove("plate-moving");
-  movingPlate = null;
-  try { localStorage.setItem("plateOrder", JSON.stringify(plateEls().map((p) => p.dataset.plate))); } catch {}
-});
 
 applyPlateOrder();
 

@@ -458,15 +458,6 @@ header .tab.menu-row.active { color: var(--text); font-weight: 600; background: 
 .link-danger:hover { color: var(--danger); opacity: 1; }
 #add-task { display: none; }
 
-/* Ручка перестановки — слева на пластинке, видна при наведении */
-.plate-grip {
-  position: absolute; left: 1px; top: 50%; transform: translateY(-50%); z-index: 1;
-  color: var(--muted); font-size: 10px; letter-spacing: -2px; cursor: grab; opacity: 0; transition: opacity 0.15s;
-}
-.plate:hover .plate-grip { opacity: 0.8; }
-.plate.dragging { opacity: 0.6; outline: 1px dashed var(--fill); }
-body.plate-moving, body.plate-moving * { cursor: grabbing !important; user-select: none; }
-
 /* Ручка ширины — на правой грани пластинок */
 .resize-handle {
   position: absolute; top: 4px; right: 1px; width: 6px; height: calc(100% - 8px);
