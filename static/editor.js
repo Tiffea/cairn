@@ -1,9 +1,9 @@
 const editorEl = document.getElementById("editor");
 const titleInput = document.getElementById("editor-title");
 const spPicker = createSegmented(document.getElementById("editor-sp"),
-  POINTS.map((p) => ({ value: p, label: String(p) })), (value) => scheduleSave({ story_points: value }));
+  SCALE.map((p) => ({ value: p, label: String(p) })), (value) => scheduleSave({ story_points: value }));
 const apPicker = createSegmented(document.getElementById("editor-ap"),
-  [{ value: null, label: "—" }, ...POINTS.map((p) => ({ value: p, label: String(p) }))],
+  [{ value: null, label: "—" }, ...SCALE.map((p) => ({ value: p, label: String(p) }))],
   (value) => scheduleSave({ actual_points: value }));
 const statusEl = document.getElementById("editor-status");
 const criteriaInput = document.getElementById("editor-criteria");

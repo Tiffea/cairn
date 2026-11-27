@@ -10,11 +10,11 @@ CREATE TABLE IF NOT EXISTS tasks (
     done_criteria TEXT,
     priority      INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1)),
 
-    -- Вес: оценка и поправка по факту, только значения шкалы
+    -- Вес: оценка 1–5 (0 — без оценки) и поправка по факту, только значения шкалы
     story_points  INTEGER NOT NULL DEFAULT 0
-                  CHECK (story_points IN (0, 1, 2, 3, 5, 8, 13)),
+                  CHECK (story_points BETWEEN 0 AND 5),
     actual_points INTEGER
-                  CHECK (actual_points IS NULL OR actual_points IN (0, 1, 2, 3, 5, 8, 13)),
+                  CHECK (actual_points IS NULL OR actual_points BETWEEN 0 AND 5),
 
     -- Статус и порядок среди соседей
     status        TEXT NOT NULL DEFAULT 'open'

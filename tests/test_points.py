@@ -3,14 +3,14 @@ def balance(client, milestone_id):
     return next(m["points"] for m in client.get("/api/milestones").json if m["id"] == milestone_id)
 
 
-# Дерево: milestone 1 → проект 2 → листья 3 (3 SP) и 4 (5 SP); отдельный milestone 10 → лист 11 (8 SP)
+# Дерево: milestone 1 → проект 2 → листья 3 (3) и 4 (4); отдельный milestone 10 → лист 11 (5)
 def setup(insert):
     insert(id=1, title="M1")
     insert(id=2, parent_id=1, title="Проект")
     insert(id=3, parent_id=2, title="a", story_points=3)
-    insert(id=4, parent_id=2, title="b", story_points=5)
+    insert(id=4, parent_id=2, title="b", story_points=4)
     insert(id=10, title="M2")
-    insert(id=11, parent_id=10, title="c", story_points=8)
+    insert(id=11, parent_id=10, title="c", story_points=5)
 
 
 # Пустая копилка — 0
@@ -30,8 +30,8 @@ def test_close_leaf_credits_own_milestone(client, insert):
 # Вес по факту при закрытии — столько и начисляется
 def test_actual_points_credited(client, insert):
     setup(insert)
-    client.post("/api/tasks/3/close", json={"actual_points": 8})
-    assert balance(client, 1) == 8
+    client.post("/api/tasks/3/close", json={"actual_points": 5})
+    assert balance(client, 1) == 5
 
 
 # Родитель баллов не даёт; принудительное закрытие начисляет за каждый открытый лист
@@ -39,7 +39,7 @@ def test_parent_gives_nothing_force_credits_leaves(client, insert):
     setup(insert)
     client.post("/api/tasks/3/close")
     client.post("/api/tasks/2/close", json={"force": True})
-    assert balance(client, 1) == 8
+    assert balance(client, 1) == 7
 
 
 # Повторное открытие списывает начисленное, повторное закрытие начисляет снова
@@ -57,7 +57,7 @@ def test_reopen_parent_keeps_children_points(client, insert):
     setup(insert)
     client.post("/api/tasks/2/close", json={"force": True})
     client.post("/api/tasks/2/reopen")
-    assert balance(client, 1) == 8
+    assert balance(client, 1) == 7
 
 
 # Закрытый лист получил подзадачу: он открылся и баллы за него списались — нет двойного счёта

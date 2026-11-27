@@ -1,4 +1,6 @@
+import shutil
 import sqlite3
+from datetime import datetime
 from pathlib import Path
 
 from flask import current_app, g
@@ -34,6 +36,7 @@ def init_db():
     db = get_db()
     db.executescript(SCHEMA.read_text())
     migrate(db)
+    migrate_scale(db, current_app.config["DATABASE"])
 
 
 # Дописать в старую базу колонки, которых в ней ещё нет
@@ -50,3 +53,36 @@ def init_app(app):
     app.teardown_appcontext(close_db)
     with app.app_context():
         init_db()
+
+
+# Перевод старой шкалы 0,1,2,3,5,8,13 на 1–5: 5→4, 8→5, 13→5, остальное как было.
+# SQLite не умеет менять CHECK, поэтому таблица tasks пересоздаётся; перед этим — копия файла базы
+SCALE_MAP = "CASE {col} WHEN 5 THEN 4 WHEN 8 THEN 5 WHEN 13 THEN 5 ELSE {col} END"
+TASK_COLUMNS = ("id, parent_id, title, description, done_criteria, priority, story_points, "
+                "actual_points, status, position, created_at, done_at")
+
+
+def migrate_scale(db, path):
+    table_sql = db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'tasks'").fetchone()[0]
+    if "8, 13" not in table_sql:
+        return
+    path = Path(path)
+    if path.exists():
+        shutil.copy(path, path.with_name(f"{path.name}.before-scale-{datetime.now():%Y%m%d-%H%M%S}"))
+
+    schema = SCHEMA.read_text()
+    start = schema.index("CREATE TABLE IF NOT EXISTS tasks (")
+    create_new = schema[start:schema.index(");", start) + 2].replace(
+        "CREATE TABLE IF NOT EXISTS tasks (", "CREATE TABLE tasks_new (")
+    select = TASK_COLUMNS.replace("story_points,", SCALE_MAP.format(col="story_points") + ",").replace(
+        "actual_points,", SCALE_MAP.format(col="actual_points") + ",")
+
+    db.commit()
+    db.execute("PRAGMA foreign_keys = OFF")
+    with db:
+        db.execute(create_new)
+        db.execute(f"INSERT INTO tasks_new ({TASK_COLUMNS}) SELECT {select} FROM tasks")
+        db.execute("DROP TABLE tasks")
+        db.execute("ALTER TABLE tasks_new RENAME TO tasks")
+        db.execute("CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id)")
+    db.execute("PRAGMA foreign_keys = ON")

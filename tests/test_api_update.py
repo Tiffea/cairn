@@ -21,10 +21,10 @@ def test_patch_fields(client, insert):
 def test_patch_points(client, insert):
     insert(id=1, title="Мега")
     insert(id=2, parent_id=1, title="a", story_points=3)
-    client.patch("/api/tasks/2", json={"story_points": 8, "actual_points": 5})
-    assert client.get("/api/tasks/1/tree").json["weight"] == 5
+    client.patch("/api/tasks/2", json={"story_points": 5, "actual_points": 4})
+    assert client.get("/api/tasks/1/tree").json["weight"] == 4
     client.patch("/api/tasks/2", json={"actual_points": None})
-    assert client.get("/api/tasks/1/tree").json["weight"] == 8
+    assert client.get("/api/tasks/1/tree").json["weight"] == 5
 
 
 # Ошибки изменения
@@ -35,7 +35,7 @@ def test_patch_errors(client, insert):
     assert client.patch("/api/tasks/2", json={}).status_code == 400
     assert client.patch("/api/tasks/2", json={"status": "done"}).status_code == 400
     assert client.patch("/api/tasks/2", json={"title": ""}).status_code == 400
-    assert client.patch("/api/tasks/2", json={"story_points": 4}).status_code == 400
+    assert client.patch("/api/tasks/2", json={"story_points": 6}).status_code == 400
     assert client.patch("/api/tasks/1", json={"actual_points": 3}).status_code == 400
 
 

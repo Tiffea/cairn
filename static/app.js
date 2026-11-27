@@ -1,6 +1,7 @@
 const treeEl = document.getElementById("tree");
 const showDoneEl = document.getElementById("show-done");
-const POINTS = [0, 1, 2, 3, 5, 8, 13];
+const POINTS = [0, 1, 2, 3, 4, 5];
+const SCALE = [1, 2, 3, 4, 5];
 const collapsed = new Set(loadSet("collapsed"));
 const treeListeners = [];
 const listCrumbsEl = document.getElementById("list-crumbs");
@@ -64,7 +65,7 @@ function formatPercent(percent) {
   return percent === null ? "—" : `${Math.round(percent)}%`;
 }
 
-// Ряд кнопок-сегментов для выбора значения (оценка): клик, ←→, цифры с клавиатуры (1 потом 3 — это 13), ⌫ — пусто
+// Ряд кнопок-сегментов для выбора значения (оценка): клик, ←→, цифры с клавиатуры, ⌫ — пусто
 function createSegmented(container, values, onChange) {
   let current = null;
   let typed = "";
@@ -161,11 +162,11 @@ function renderCheck(task) {
   return check;
 }
 
-// Оценка SP прямо в строке (у открытых листьев): ряд 0–13, появляется при наведении, выбор сохраняется сразу
+// Оценка прямо в строке (у открытых листьев): ряд 1–5, появляется при наведении, выбор сохраняется сразу
 function renderRowPoints(task) {
   const cell = el("span", "row-sp");
   if (task.children.length || task.status === "done") return cell;
-  const picker = createSegmented(el("span"), POINTS.map((p) => ({ value: p, label: String(p) })), (value) => {
+  const picker = createSegmented(el("span"), SCALE.map((p) => ({ value: p, label: String(p) })), (value) => {
     act(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { story_points: value } }));
   });
   picker.set(task.story_points);

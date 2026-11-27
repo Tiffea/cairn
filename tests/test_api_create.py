@@ -21,10 +21,10 @@ def test_create_megaproject(client):
 # Дочерняя задача попадает в дерево родителя
 def test_create_child(client):
     mega = client.post("/api/tasks", json={"title": "Мега"}).json
-    client.post("/api/tasks", json={"title": "a", "parent_id": mega["id"], "story_points": 5})
+    client.post("/api/tasks", json={"title": "a", "parent_id": mega["id"], "story_points": 4})
     tree = client.get(f"/api/tasks/{mega['id']}/tree").json
     assert tree["children"][0]["title"] == "a"
-    assert tree["weight"] == 5
+    assert tree["weight"] == 4
 
 
 # Новые задачи встают в конец среди соседей
@@ -39,7 +39,7 @@ def test_position_appends(client):
 def test_validation(client):
     assert client.post("/api/tasks", data="не json").status_code == 400
     assert client.post("/api/tasks", json={"title": "  "}).status_code == 400
-    assert client.post("/api/tasks", json={"title": "x", "story_points": 4}).status_code == 400
+    assert client.post("/api/tasks", json={"title": "x", "story_points": 6}).status_code == 400
     assert client.post("/api/tasks", json={"title": "x", "story_points": True}).status_code == 400
     resp = client.post("/api/tasks", json={"title": "x", "parent_id": 999})
     assert resp.status_code == 400
@@ -51,9 +51,9 @@ def test_reopens_closed_ancestors(app, client, insert):
     insert(id=1, title="Мега", status="done")
     insert(id=2, parent_id=1, title="Проект", status="done")
     insert(id=3, parent_id=2, title="Подпроект", status="done")
-    insert(id=4, parent_id=3, title="a", story_points=5, status="done")
+    insert(id=4, parent_id=3, title="a", story_points=4, status="done")
     insert(id=5, parent_id=1, title="Соседний", status="done")
-    client.post("/api/tasks", json={"title": "новая", "parent_id": 3, "story_points": 5})
+    client.post("/api/tasks", json={"title": "новая", "parent_id": 3, "story_points": 4})
     assert [status_of(app, i) for i in (1, 2, 3)] == ["open"] * 3
     assert status_of(app, 4) == "done"
     assert status_of(app, 5) == "done"

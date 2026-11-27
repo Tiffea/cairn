@@ -15,7 +15,7 @@ def test_close_leaf(client, insert):
     task = client.post("/api/tasks/2/close").json
     assert task["status"] == "done"
     assert task["done_at"]
-    assert client.get("/api/tasks/1/tree").json["percent"] == 37.5
+    assert client.get("/api/tasks/1/tree").json["percent"] == 37.5  # 3 из 3 + 5
 
 
 # Вес по факту при закрытии меняет процент
@@ -70,4 +70,4 @@ def test_close_errors(client, insert):
     assert client.post("/api/tasks/999/close").status_code == 404
     assert client.post("/api/tasks/3/close").status_code == 400
     assert client.post("/api/tasks/1/close", json={"actual_points": 3, "force": True}).status_code == 400
-    assert client.post("/api/tasks/2/close", json={"actual_points": 4}).status_code == 400
+    assert client.post("/api/tasks/2/close", json={"actual_points": 6}).status_code == 400

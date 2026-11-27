@@ -1,8 +1,8 @@
-# milestone 1 → лист 2 (8 SP) и лист 3 (5 SP); лист 2 закрыт — в копилке 8
+# milestone 1 → лист 2 (5) и лист 3 (4); лист 2 закрыт — в копилке 5
 def setup(client, insert):
     insert(id=1, title="M")
-    insert(id=2, parent_id=1, title="a", story_points=8)
-    insert(id=3, parent_id=1, title="b", story_points=5)
+    insert(id=2, parent_id=1, title="a", story_points=5)
+    insert(id=3, parent_id=1, title="b", story_points=4)
     client.post("/api/tasks/2/close")
 
 
@@ -20,9 +20,9 @@ def test_create_and_list(client, insert):
 # Забрать: баллы списываются, награда многоразовая
 def test_claim_repeatable(client, insert):
     setup(client, insert)
-    reward = client.post("/api/milestones/1/rewards", json={"title": "Кофе", "cost": 3}).json
-    assert client.post(f"/api/rewards/{reward['id']}/claim").json["balance"] == 5
-    assert client.post(f"/api/rewards/{reward['id']}/claim").json["balance"] == 2
+    reward = client.post("/api/milestones/1/rewards", json={"title": "Кофе", "cost": 2}).json
+    assert client.post(f"/api/rewards/{reward['id']}/claim").json["balance"] == 3
+    assert client.post(f"/api/rewards/{reward['id']}/claim").json["balance"] == 1
 
 
 # Не хватает баллов — 409, баланс не меняется
@@ -31,8 +31,8 @@ def test_claim_not_enough(client, insert):
     reward = client.post("/api/milestones/1/rewards", json={"title": "Игра", "cost": 20}).json
     resp = client.post(f"/api/rewards/{reward['id']}/claim")
     assert resp.status_code == 409
-    assert (resp.json["balance"], resp.json["cost"]) == (8, 20)
-    assert client.get("/api/milestones/1/points").json["balance"] == 8
+    assert (resp.json["balance"], resp.json["cost"]) == (5, 20)
+    assert client.get("/api/milestones/1/points").json["balance"] == 5
 
 
 # История: новые сверху, с названиями задачи и награды
@@ -41,9 +41,9 @@ def test_history(client, insert):
     reward = client.post("/api/milestones/1/rewards", json={"title": "Кофе", "cost": 3}).json
     client.post(f"/api/rewards/{reward['id']}/claim")
     data = client.get("/api/milestones/1/points").json
-    assert data["balance"] == 5
+    assert data["balance"] == 2
     assert [(h["amount"], h["reason"], h["task_title"], h["reward_title"]) for h in data["history"]] == [
-        (-3, "reward", None, "Кофе"), (8, "task_done", "a", None)]
+        (-3, "reward", None, "Кофе"), (5, "task_done", "a", None)]
 
 
 # Изменить и удалить награду; после удаления покупка в истории остаётся

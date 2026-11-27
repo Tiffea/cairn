@@ -6,7 +6,7 @@ const quickChipsEl = document.getElementById("quick-chips");
 let wizardParentId = null;
 let parentItems = [];
 const pointsPicker = createSegmented(document.getElementById("wizard-points"),
-  POINTS.map((p) => ({ value: p, label: String(p) })));
+  SCALE.map((p) => ({ value: p, label: String(p) })));
 
 // Все задачи плоским списком с путём «Milestone › Проект» — для поиска родителя
 function flatTasks(trees) {

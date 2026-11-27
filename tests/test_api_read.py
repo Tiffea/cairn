@@ -37,7 +37,7 @@ def test_tree_of_inner_node(client, insert):
     insert(id=2, parent_id=1, title="Проект A")
     insert(id=3, parent_id=2, title="a", story_points=5)
     insert(id=4, parent_id=1, title="Проект B")
-    insert(id=5, parent_id=4, title="b", story_points=8, status="done")
+    insert(id=5, parent_id=4, title="b", story_points=4, status="done")
     tree = client.get("/api/tasks/2/tree").json
     assert tree["title"] == "Проект A"
     assert tree["weight"] == 5

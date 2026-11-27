@@ -13,7 +13,7 @@ server = MCPServer(
     name="cairn",
     instructions=(
         "Cairn — личный трекер прогресса. Дерево: milestone → проекты → подпроекты → задачи. "
-        "Вес задачи — сторипоинты (0, 1, 2, 3, 5, 8, 13); процент считается по закрытым листьям. "
+        "Вес задачи — оценка 1–5 (0 — без оценки, в процентах считается за 1); процент считается по закрытым листьям. "
         "Закрытие листа кладёт его вес в копилку milestone, на неё покупаются награды. "
         "Прежде чем добавлять или закрывать задачи, посмотри дерево, чтобы взять правильный id."
     ),
@@ -82,7 +82,7 @@ def add_task(title: str, parent_id: int | None = None, story_points: int = 0,
              description: str | None = None) -> str:
     """Добавить задачу. title — конкретная измеримая цель (не «Linux», а «ответить на основные вопросы
     собеседования по Linux»). done_criteria — когда задача считается сделанной. priority — приоритетная ли.
-    parent_id — куда (без него создаётся новый milestone). story_points — оценка из шкалы 0, 1, 2, 3, 5, 8, 13.
+    parent_id — куда (без него создаётся новый milestone). story_points — оценка 1–5 (0 — без оценки).
     description — Markdown, можно с чекбоксами - [ ]."""
     body = {"title": title, "parent_id": parent_id, "story_points": story_points, "priority": priority}
     for key, value in (("done_criteria", done_criteria), ("description", description)):
@@ -94,7 +94,7 @@ def add_task(title: str, parent_id: int | None = None, story_points: int = 0,
 
 @server.tool(annotations=ToolAnnotations(destructive_hint=True))
 def close_task(task_id: int, actual_points: int | None = None, force: bool = False) -> str:
-    """Закрыть задачу. actual_points — вес по факту (шкала 0–13), только для листа.
+    """Закрыть задачу. actual_points — вес по факту (1–5), только для листа.
     Родителя с открытыми задачами внутри закрыть нельзя; force=True закрывает его вместе со всей веткой —
     используй только если пользователь прямо попросил."""
     body = {"force": force}

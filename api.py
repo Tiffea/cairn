@@ -6,7 +6,7 @@ from progress import build_tree
 
 bp = Blueprint("api", __name__, url_prefix="/api")
 
-POINTS = (0, 1, 2, 3, 5, 8, 13)
+POINTS = (0, 1, 2, 3, 4, 5)
 
 SUMMARY = ("id", "title", "status", "weight", "done_weight", "percent")
 
