@@ -540,6 +540,12 @@ body.sidebar .graph-panel { top: 16px; }
   width: 56px; padding: 2px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
 }
 
+/* Метка срока рядом с названием */
+.due-badge { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.due-badge.soon { color: var(--priority); }
+.due-badge.overdue { color: var(--soft-red); }
+.due-input { padding: 1px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color-scheme: inherit; }
+
 /* Значок копилки у milestone в списке */
 .title-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .points-badge {

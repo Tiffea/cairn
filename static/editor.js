@@ -9,6 +9,7 @@ const statusEl = document.getElementById("editor-status");
 const criteriaInput = document.getElementById("editor-criteria");
 const priorityInput = document.getElementById("editor-priority");
 const repeatInput = document.getElementById("editor-repeat");
+const dueInput = document.getElementById("editor-due");
 const VENDOR = "/static/vendor/toastui";
 
 let editorTask = null;
@@ -101,6 +102,7 @@ async function openEditor(task) {
   fitCriteria();
   priorityInput.checked = Boolean(task.priority);
   repeatInput.value = task.repeat_target ?? "";
+  dueInput.value = task.due_date ?? "";
   repeatInput.disabled = task.children.length > 0;
   spPicker.set(task.story_points);
   apPicker.set(task.actual_points ?? null);
@@ -152,6 +154,9 @@ criteriaInput.addEventListener("input", () => {
 
 // Приоритет: сохранить сразу
 priorityInput.addEventListener("change", () => scheduleSave({ priority: priorityInput.checked }));
+
+// Срок: дата или пусто
+dueInput.addEventListener("change", () => scheduleSave({ due_date: dueInput.value || null }));
 
 // Повторов: пусто — обычная задача, 2–100 — мультизадача
 repeatInput.addEventListener("change", () => {

@@ -30,6 +30,7 @@ NEW_COLUMNS = [
     ("tasks", "priority", "INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1))"),
     ("tasks", "repeat_target", "INTEGER CHECK (repeat_target IS NULL OR repeat_target BETWEEN 2 AND 100)"),
     ("tasks", "repeat_done", "INTEGER NOT NULL DEFAULT 0 CHECK (repeat_done >= 0)"),
+    ("tasks", "due_date", "TEXT"),
 ]
 
 
@@ -60,7 +61,7 @@ def init_app(app):
 # Перевод старой шкалы 0,1,2,3,5,8,13 на 1–5: 5→4, 8→5, 13→5, остальное как было.
 # SQLite не умеет менять CHECK, поэтому таблица tasks пересоздаётся; перед этим — копия файла базы
 SCALE_MAP = "CASE {col} WHEN 5 THEN 4 WHEN 8 THEN 5 WHEN 13 THEN 5 ELSE {col} END"
-TASK_COLUMNS = ("id, parent_id, title, description, done_criteria, priority, repeat_target, repeat_done, "
+TASK_COLUMNS = ("id, parent_id, title, description, done_criteria, priority, repeat_target, repeat_done, due_date, "
                 "story_points, actual_points, status, position, created_at, done_at")
 
 

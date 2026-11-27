@@ -1,3 +1,5 @@
+from datetime import date
+
 from flask import Blueprint, abort, request
 
 import points
@@ -43,6 +45,12 @@ def check_criteria_and_priority(data):
     target = data.get("repeat_target")
     if target is not None and (type(target) is not int or not 2 <= target <= 100):
         return "repeat_target должен быть числом от 2 до 100 или null"
+    due = data.get("due_date")
+    if due is not None:
+        try:
+            date.fromisoformat(due)
+        except (TypeError, ValueError):
+            return "due_date должен быть датой ГГГГ-ММ-ДД или null"
     return None
 
 
@@ -126,9 +134,10 @@ def create_task():
     with db:
         cur = db.execute(
             "INSERT INTO tasks (parent_id, title, description, done_criteria, priority, repeat_target, "
-            "story_points, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "due_date, story_points, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (parent_id, title, data.get("description"), data.get("done_criteria"),
-             int(data.get("priority", False)), data.get("repeat_target"), story_points, position))
+             int(data.get("priority", False)), data.get("repeat_target"), data.get("due_date"),
+             story_points, position))
         if parent_id is not None:
             points.reopen_chain(db, parent_id)
 
@@ -193,7 +202,8 @@ def reopen_task(task_id):
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
 
-EDITABLE = ("title", "description", "done_criteria", "priority", "repeat_target", "story_points", "actual_points")
+EDITABLE = ("title", "description", "done_criteria", "priority", "repeat_target", "due_date",
+            "story_points", "actual_points")
 
 
 # Изменить поля задачи; статус меняется только через close/reopen

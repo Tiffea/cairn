@@ -6,6 +6,7 @@ const quickChipsEl = document.getElementById("quick-chips");
 let wizardParentId = null;
 let parentItems = [];
 let wizardRepeat = null;
+let wizardDue = null;
 const pointsPicker = createSegmented(document.getElementById("wizard-points"),
   SCALE.map((p) => ({ value: p, label: String(p) })));
 
@@ -38,10 +39,26 @@ function findParents(query) {
     .slice(0, 50);
 }
 
-// Разобрать строку: ! приоритет, ^ milestone, #родитель, *5 оценка, x5 повторов, :: когда сделано; остальное — цель
+// Срок из строки: сегодня / завтра / ДД.ММ / ДД.ММ.ГГГГ; дата без года, которая уже прошла, — в следующем году
+function parseDue(text) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const word = text.toLowerCase();
+  if (word === "сегодня") return isoDate(today);
+  if (word === "завтра") return isoDate(new Date(today.getTime() + 86400000));
+  const m = word.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);
+  if (!m) return null;
+  let year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : today.getFullYear();
+  let due = new Date(year, Number(m[2]) - 1, Number(m[1]));
+  if (due.getMonth() !== Number(m[2]) - 1) return null;
+  if (!m[3] && due < today) due = new Date(year + 1, Number(m[2]) - 1, Number(m[1]));
+  return isoDate(due);
+}
+
+// Разобрать строку: ! приоритет, ^ milestone, #родитель, *5 оценка, x5 повторов, @5.12 срок, :: когда сделано; остальное — цель
 function parseQuick(text) {
   const result = { title: "", criteria: null, priority: false, milestone: false, points: null, parentQuery: null,
-                   repeat: null };
+                   repeat: null, due: null };
   const cut = text.indexOf("::");
   if (cut >= 0) {
     result.criteria = text.slice(cut + 2).trim() || null;
@@ -51,7 +68,9 @@ function parseQuick(text) {
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const points = word.match(/^\*(\d+)$/);
     const repeat = word.match(/^[xх×](\d+)$/i);
+    const due = word.startsWith("@") ? parseDue(word.slice(1)) : null;
     if (word === "!") result.priority = true;
+    else if (due) result.due = due;
     else if (repeat && Number(repeat[1]) >= 2 && Number(repeat[1]) <= 100) result.repeat = Number(repeat[1]);
     else if (word === "^") result.milestone = true;
     else if (points && POINTS.includes(Number(points[1]))) result.points = Number(points[1]);
@@ -75,7 +94,7 @@ function renderChips() {
   const text = quickAddEl.elements.title.value;
   if (!text.trim()) {
     quickChipsEl.replaceChildren(el("span", "",
-      "! приоритет · #родитель · *3 оценка · x5 повторов · ^ milestone · :: когда сделано · Enter — карточка · ⌘Enter — сразу"));
+      "! приоритет · #родитель · *3 оценка · x5 повторов · @5.12 срок · ^ milestone · :: когда сделано · Enter — карточка · ⌘Enter — сразу"));
     return;
   }
   const parsed = parseQuick(text);
@@ -87,6 +106,7 @@ function renderChips() {
   else if (parent) chips.push(el("span", "chip", `в: ${parent.title}`));
   if (parsed.points !== null) chips.push(el("span", "chip", `оценка ${parsed.points}`));
   if (parsed.repeat) chips.push(el("span", "chip", `×${parsed.repeat} повторов`));
+  if (parsed.due) chips.push(el("span", "chip", `срок: ${describeDue(parsed.due).text}`));
   if (parsed.criteria) chips.push(el("span", "chip", `готово, когда: ${parsed.criteria}`));
   quickChipsEl.replaceChildren(...chips);
 }
@@ -114,7 +134,7 @@ async function createFromQuick() {
   const error = await createTask({
     title: parsed.title, done_criteria: parsed.criteria, priority: parsed.priority,
     parent_id: parsed.milestone ? null : parent.id, story_points: parsed.milestone ? 0 : parsed.points ?? 0,
-    repeat_target: parsed.milestone ? null : parsed.repeat,
+    repeat_target: parsed.milestone ? null : parsed.repeat, due_date: parsed.due,
   });
   if (error) quickChipsEl.replaceChildren(el("span", "chip warn", error));
   else { quickAddEl.reset(); renderChips(); }
@@ -168,6 +188,7 @@ function openWizard(prefill = {}) {
   f.milestone.checked = Boolean(prefill.milestone);
   pointsPicker.set(prefill.points ?? 0);
   wizardRepeat = prefill.repeat ?? null;
+  wizardDue = prefill.due ?? null;
   const parent = prefill.parent ?? resolveParent({ milestone: false, parentQuery: null });
   wizardParentId = parent?.id ?? null;
   f.search.value = parent ? parent.title : prefill.parentQuery ?? "";
@@ -197,7 +218,7 @@ async function createFromWizard() {
   const error = await createTask({
     title: f.title.value.trim(), done_criteria: f.criteria.value.trim() || null, priority: f.priority.checked,
     parent_id: f.milestone.checked ? null : wizardParentId, story_points: f.milestone.checked ? 0 : pointsPicker.get(),
-    repeat_target: f.milestone.checked ? null : wizardRepeat,
+    repeat_target: f.milestone.checked ? null : wizardRepeat, due_date: wizardDue,
   });
   if (error) errorEl.textContent = error;
   else { closeWizard(); quickAddEl.reset(); renderChips(); }

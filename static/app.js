@@ -128,6 +128,33 @@ function createSegmented(container, values, onChange) {
   };
 }
 
+// Дата ГГГГ-ММ-ДД в местном времени (без сдвига часового пояса)
+function isoDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}
+
+// Срок словами: «сегодня», «завтра», «вчера» или «5 дек»; и сколько дней осталось (отрицательно — просрочено)
+function describeDue(iso) {
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const [y, m, d] = iso.split("-").map(Number);
+  const due = new Date(y, m - 1, d);
+  const days = Math.round((due - today) / 86400000);
+  const words = { 0: "сегодня", 1: "завтра", [-1]: "вчера" };
+  const months = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+  const text = words[days] ?? `${d} ${months[m - 1]}${y !== today.getFullYear() ? ` ${y}` : ""}`;
+  return { text, days };
+}
+
+// Метка срока у задачи: просрочено — красная, сегодня/завтра — цвета приоритета, дальше — приглушённая
+function renderDue(task) {
+  const { text, days } = describeDue(task.due_date);
+  const tone = task.status === "done" ? "" : days < 0 ? " overdue" : days <= 1 ? " soon" : "";
+  const badge = el("span", `due-badge${tone}`, text);
+  badge.title = `Срок: ${task.due_date}`;
+  return badge;
+}
+
 // Число задач в ветке, включая саму задачу
 function countNodes(task) {
   return 1 + task.children.reduce((sum, child) => sum + countNodes(child), 0);
@@ -256,6 +283,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
   if (repeats) titleCell.append(renderRepeat(task, repeats));
+  if (task.due_date) titleCell.append(renderDue(task));
   // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
   const percent = el("span", "percent",
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
@@ -457,6 +485,7 @@ function makeAddRow(parentId, persistent, parentTitle) {
       await api("/tasks", { method: "POST", body: {
         title: parsed.title, parent_id: parentId, done_criteria: parsed.criteria,
         priority: parsed.priority, story_points: parsed.points ?? 0, repeat_target: parsed.repeat,
+        due_date: parsed.due,
       } });
     } catch (err) {
       alert(err.message);
