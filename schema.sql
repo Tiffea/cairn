@@ -17,6 +17,10 @@ CREATE TABLE IF NOT EXISTS tasks (
     -- Срок: дата ГГГГ-ММ-ДД или пусто
     due_date      TEXT,
 
+    -- Канбан: колонка доски milestone (пусто — задачи нет на доске) и место в колонке
+    board_column_id INTEGER REFERENCES board_columns(id) ON DELETE SET NULL,
+    board_position  INTEGER NOT NULL DEFAULT 0,
+
     -- Вес: оценка 1–5 (0 — без оценки) и поправка по факту, только значения шкалы
     story_points  INTEGER NOT NULL DEFAULT 0
                   CHECK (story_points BETWEEN 0 AND 5),
@@ -35,6 +39,20 @@ CREATE TABLE IF NOT EXISTS tasks (
 
 -- Быстрый поиск детей узла
 CREATE INDEX IF NOT EXISTS idx_tasks_parent ON tasks(parent_id);
+
+-- Колонки канбан-доски milestone: название, порядок, лимит задач (пусто — без лимита),
+-- колонка «готово» (задача в ней закрыта; такая колонка у доски одна или нет вовсе)
+CREATE TABLE IF NOT EXISTS board_columns (
+    id            INTEGER PRIMARY KEY,
+    milestone_id  INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    title         TEXT NOT NULL,
+    position      INTEGER NOT NULL DEFAULT 0,
+    wip_limit     INTEGER CHECK (wip_limit IS NULL OR wip_limit > 0),
+    is_done       INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0, 1)),
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_board_columns_milestone ON board_columns(milestone_id);
 
 -- Награды milestone: название и цена в баллах
 CREATE TABLE IF NOT EXISTS rewards (

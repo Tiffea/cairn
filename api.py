@@ -2,6 +2,7 @@ from datetime import date
 
 from flask import Blueprint, abort, request
 
+import board
 import points
 from db import get_db
 from progress import build_tree
@@ -145,6 +146,8 @@ def create_task():
              story_points, position))
         if parent_id is not None:
             points.reopen_chain(db, parent_id)
+            # родитель стал задачей с подзадачами — на доске ему больше не место
+            db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ?", (parent_id,))
 
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(task), 201
@@ -187,6 +190,7 @@ def close_task(task_id):
         leaves = points.open_leaves(db, task_id)
         db.execute(CLOSE_SUBTREE_SQL, (task_id,))
         points.credit(db, leaves)
+        board.after_close(db, task_id)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
@@ -203,6 +207,7 @@ def reopen_task(task_id):
 
     with db:
         points.reopen_chain(db, task_id)
+        board.after_reopen(db, task_id)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
@@ -286,11 +291,18 @@ def move_task(task_id):
         (parent_id, task_id)).fetchone()[0]
 
     # Перенос; если в ветке есть открытые задачи — открыть закрытых новых предков
+    old_milestone = points.milestone_of(db, task_id)
     with db:
         db.execute("UPDATE tasks SET parent_id = ?, position = ? WHERE id = ?",
                    (parent_id, position, task_id))
         if parent_id is not None and any(row["status"] == "open" for row in subtree):
             points.reopen_chain(db, parent_id)
+        if parent_id is not None:
+            db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ?", (parent_id,))
+        # ушла в другой milestone (или сама стала им) — доска старого milestone её не держит
+        if parent_id is None or points.milestone_of(db, task_id) != old_milestone:
+            db.execute(SUBTREE_CTE + "UPDATE tasks SET board_column_id = NULL WHERE id IN (SELECT id FROM sub)",
+                       (task_id,))
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
@@ -331,11 +343,13 @@ def repeat_task(task_id):
     with db:
         if task["status"] == "done" and delta == -1:
             points.reopen_chain(db, task_id)
+            board.after_reopen(db, task_id)
             done = target - 1
         db.execute("UPDATE tasks SET repeat_done = ? WHERE id = ?", (done, task_id))
         if done == target and task["status"] == "open":
             leaves = points.open_leaves(db, task_id)
             db.execute(CLOSE_SUBTREE_SQL, (task_id,))
             points.credit(db, leaves)
+            board.after_close(db, task_id)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())

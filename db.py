@@ -31,6 +31,8 @@ NEW_COLUMNS = [
     ("tasks", "repeat_target", "INTEGER CHECK (repeat_target IS NULL OR repeat_target BETWEEN 2 AND 100)"),
     ("tasks", "repeat_done", "INTEGER NOT NULL DEFAULT 0 CHECK (repeat_done >= 0)"),
     ("tasks", "due_date", "TEXT"),
+    ("tasks", "board_column_id", "INTEGER REFERENCES board_columns(id) ON DELETE SET NULL"),
+    ("tasks", "board_position", "INTEGER NOT NULL DEFAULT 0"),
 ]
 
 
@@ -73,6 +75,7 @@ def init_app(app):
 # SQLite не умеет менять CHECK, поэтому таблица tasks пересоздаётся; перед этим — копия файла базы
 SCALE_MAP = "CASE {col} WHEN 5 THEN 4 WHEN 8 THEN 5 WHEN 13 THEN 5 ELSE {col} END"
 TASK_COLUMNS = ("id, parent_id, title, description, done_criteria, priority, repeat_target, repeat_done, due_date, "
+                "board_column_id, board_position, "
                 "story_points, actual_points, status, position, created_at, done_at")
 
 

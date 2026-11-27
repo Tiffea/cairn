@@ -4,6 +4,7 @@ from pathlib import Path
 from flask import Flask
 
 import api
+import board
 import db
 import rewards_api
 
@@ -16,6 +17,7 @@ def create_app(database=None):
     db.init_app(app)
     app.register_blueprint(api.bp)
     app.register_blueprint(rewards_api.bp)
+    app.register_blueprint(board.bp)
 
     # Браузер перед каждым использованием сверяется с сервером (ответ 304, если не изменилось) —
     # после обновления сразу видна новая версия, без ⌘⇧R

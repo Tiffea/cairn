@@ -1,7 +1,7 @@
 from collections import defaultdict
 
 FIELDS = ("id", "parent_id", "title", "description", "done_criteria", "priority", "repeat_target", "repeat_done",
-          "due_date",
+          "due_date", "board_column_id",
           "story_points",
           "actual_points", "status", "position", "created_at", "done_at")
 
