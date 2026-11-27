@@ -72,6 +72,7 @@ async function ensureNetwork(view) {
   view.edges = new vis.DataSet();
   view.network = new vis.Network(view.el, { nodes: view.nodes, edges: view.edges }, view.options);
   applyEdgeWidth(view);
+  applyRepulsion(view);
   view.network.on("click", (params) => onGraphClick(view, params));
   view.network.on("doubleClick", (params) => {
     if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
@@ -801,6 +802,24 @@ edgeWidthInput.addEventListener("input", () => {
   edgeWidth = Number(edgeWidthInput.value);
   try { localStorage.setItem("graphEdgeWidth", edgeWidth); } catch {}
   applyEdgeWidth(graphView);
+});
+
+// Отталкивание узлов: сила forceAtlas2 (gravitationalConstant, отрицательная — отталкивание)
+let repulsion = 90;
+function applyRepulsion(view) {
+  if (!view.network) return;
+  view.network.setOptions({ physics: { forceAtlas2Based: { gravitationalConstant: -repulsion } } });
+  view.network.startSimulation();
+}
+
+// Ползунок «Отталкивание»: граф перестраивается сразу, значение помнится в браузере
+const repulsionInput = document.getElementById("graph-repulsion");
+try { repulsion = Number(localStorage.getItem("graphRepulsion")) || repulsion; } catch {}
+repulsionInput.value = repulsion;
+repulsionInput.addEventListener("input", () => {
+  repulsion = Number(repulsionInput.value);
+  try { localStorage.setItem("graphRepulsion", repulsion); } catch {}
+  applyRepulsion(graphView);
 });
 
 // Панель: открывается при наведении на ⚙; клик закрепляет/открепляет (на телефоне — открыть/закрыть)
