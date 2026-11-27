@@ -311,6 +311,23 @@ body.hide-done .done.fading { display: block; overflow: hidden; }
   background: none; border: 0; border-bottom: 1px solid var(--line); outline: none;
 }
 .editor-title:focus { border-bottom-color: var(--fill); }
+/* Окно подтверждения поверх всего */
+.dialog-backdrop {
+  position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;
+  background: rgb(0 0 0 / 0.45); animation: dialog-in 0.12s ease-out;
+}
+.dialog {
+  width: min(400px, 100%); padding: 20px; border-radius: 14px;
+  background: var(--panel); border: 1px solid var(--line); box-shadow: 0 16px 40px rgb(0 0 0 / 0.4);
+}
+.dialog-title { font-weight: 600; font-size: 16px; overflow-wrap: anywhere; }
+.dialog-text { margin-top: 8px; color: var(--muted); font-size: 14px; }
+.dialog-buttons { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.btn-danger { background: var(--soft-red); border-color: var(--soft-red); color: #fff; }
+.btn-danger:hover, .btn-danger:focus-visible { background: var(--danger); border-color: var(--danger); }
+.btn-primary { background: var(--fill); border-color: var(--fill); color: var(--bg); }
+@keyframes dialog-in { from { opacity: 0; } }
+
 /* Свойства задачи в редакторе: две колонки — подпись и значение */
 .props {
   display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px 14px;

@@ -581,11 +581,56 @@ async function fadeOutTask(taskId, reload = true) {
   node.classList.remove("fading");
 }
 
+// Своё окно подтверждения вместо системного confirm: Enter — подтвердить, Esc или клик мимо — отмена.
+// Возвращает Promise<true/false>
+function confirmDialog({ title, text = "", ok = "Да", danger = false }) {
+  return new Promise((resolve) => {
+    const backdrop = el("div", "dialog-backdrop");
+    const box = el("div", "dialog");
+    box.setAttribute("role", "dialog");
+    box.append(el("div", "dialog-title", title));
+    if (text) box.append(el("div", "dialog-text", text));
+    const buttons = el("div", "dialog-buttons");
+    const cancelBtn = el("button", "btn", "Отмена");
+    const okBtn = el("button", danger ? "btn btn-danger" : "btn btn-primary", `${ok} ⏎`);
+    buttons.append(cancelBtn, okBtn);
+    box.append(buttons);
+    backdrop.append(box);
+    document.body.append(backdrop);
+    const previous = document.activeElement;
+    okBtn.focus();
+
+    const finish = (answer) => {
+      window.removeEventListener("keydown", onKey, true);
+      backdrop.remove();
+      previous?.focus?.();
+      resolve(answer);
+    };
+    // Клавиши ловим раньше всех (Esc не должен закрыть ещё и редактор)
+    const onKey = (event) => {
+      if (event.key === "Enter") finish(document.activeElement !== cancelBtn);
+      else if (event.key === "Escape") finish(false);
+      else if (event.key === "Tab") (document.activeElement === okBtn ? cancelBtn : okBtn).focus();
+      else return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    };
+    window.addEventListener("keydown", onKey, true);
+    okBtn.addEventListener("click", () => finish(true));
+    cancelBtn.addEventListener("click", () => finish(false));
+    backdrop.addEventListener("mousedown", (event) => { if (event.target === backdrop) finish(false); });
+  });
+}
+
 // Удалить ветку после подтверждения с числом задач
-function deleteTask(task) {
+async function deleteTask(task) {
   const n = countNodes(task);
-  const text = n > 1 ? `Удалить «${task.title}» и всё внутри? Задач: ${n}.` : `Удалить «${task.title}»?`;
-  if (confirm(text)) act(() => api(`/tasks/${task.id}`, { method: "DELETE" }));
+  const yes = await confirmDialog({
+    title: `Удалить «${task.title}»?`,
+    text: n > 1 ? `Вместе с ней удалятся все задачи внутри: ${n - 1}.` : "",
+    ok: "Удалить", danger: true,
+  });
+  if (yes) act(() => api(`/tasks/${task.id}`, { method: "DELETE" }));
 }
 
 // Строки добавления задач. Постоянная — всегда видна в конце каждого верхнего узла списка
