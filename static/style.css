@@ -16,6 +16,7 @@
   --priority: #d9774b;
   --soft-red: #e8807f;
   --deep-blue: #5b8cf2;
+  --topic: #78c08f;
   color-scheme: dark;
 }
 
@@ -37,6 +38,7 @@
   --priority: #b5532a;
   --soft-red: #d4615f;
   --deep-blue: #2348a8;
+  --topic: #2f8a55;
   color-scheme: light;
 }
 
@@ -59,6 +61,7 @@
   --priority: #d08770;
   --soft-red: #bf616a;
   --deep-blue: #81a1c1;
+  --topic: #a3be8c;
   color-scheme: dark;
 }
 :root[data-palette="nord"][data-theme="light"] {
@@ -78,6 +81,7 @@
   --priority: #c06a4f;
   --soft-red: #bf616a;
   --deep-blue: #5e81ac;
+  --topic: #5f8f45;
   color-scheme: light;
 }
 /* Север: карточки на ступень светлее колонок; выбранные плашки — мягкие, без яркой заливки */
@@ -400,26 +404,26 @@ body.compact #view-board { padding-top: 64px; }
 .col-role {
   padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; white-space: nowrap;
 }
-/* Колонка тем и карточки-темы — основной акцент палитры (бирюзовый, как шкалы), заливкой насыщеннее обычных, чтобы большие задачи сразу отличались от обычных */
+/* Колонка тем и карточки-темы — свой зелёный (--topic, мягче мха), чтобы большие задачи сразу отличались от обычных */
 .board-col.topic-col {
   width: 300px; padding: 0 10px 10px;
-  background: color-mix(in srgb, var(--fill) 14%, var(--panel));
-  border: 1px solid color-mix(in srgb, var(--fill) 55%, transparent);
+  background: color-mix(in srgb, var(--topic) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--topic) 55%, transparent);
 }
 .board-col.topic-col .col-head {
   margin: 0 -10px; padding: 10px 12px; border-radius: 11px 11px 0 0;
-  background: color-mix(in srgb, var(--fill) 30%, var(--panel));
+  background: color-mix(in srgb, var(--topic) 30%, var(--panel));
 }
 .board-col.topic-col .col-title { font-size: 15px; }
 .card.topic {
-  padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--fill) 60%, transparent);
-  border-left: 4px solid var(--fill); background: color-mix(in srgb, var(--fill) 22%, var(--bg));
+  padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--topic) 60%, transparent);
+  border-left: 4px solid var(--topic); background: color-mix(in srgb, var(--topic) 22%, var(--bg));
 }
-.card.topic:hover { border-color: var(--fill); }
+.card.topic:hover { border-color: var(--topic); }
 .card.topic .card-title { font-weight: 700; font-size: 16px; }
 .card.topic .card-repeat { color: var(--text); }
-.card-progress { height: 7px; margin-top: 10px; border-radius: 4px; background: color-mix(in srgb, var(--fill) 20%, var(--bar)); overflow: hidden; }
-.card-progress-fill { height: 100%; background: var(--fill); }
+.card-progress { height: 7px; margin-top: 10px; border-radius: 4px; background: color-mix(in srgb, var(--topic) 20%, var(--bar)); overflow: hidden; }
+.card-progress-fill { height: 100%; background: var(--topic); }
 .board-col.done-col { opacity: 0.85; }
 .take-done > span:first-child { text-decoration: line-through; color: var(--muted); }
 .col-count { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
