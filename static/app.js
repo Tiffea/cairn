@@ -291,6 +291,29 @@ function renderPointsBadge(task) {
   return badge;
 }
 
+// Кнопка у главной задачи: свернуть всех детей (видны только они, без их подзадач) или развернуть обратно
+function renderGrandToggle(task, node) {
+  const parents = task.children.filter((c) => c.children.length);
+  const button = el("button", "points-badge grand-toggle");
+  const update = () => {
+    const hidden = parents.every((c) => collapsed.has(c.id));
+    button.textContent = hidden ? "▸ показать подзадачи" : "▾ скрыть подзадачи";
+    button.title = hidden ? "Развернуть детей" : "Оставить только детей, их подзадачи свернуть";
+    return hidden;
+  };
+  update();
+  button.addEventListener("click", () => {
+    const hide = !parents.every((c) => collapsed.has(c.id));
+    for (const child of parents) {
+      if (hide) collapsed.add(child.id); else collapsed.delete(child.id);
+      node.querySelector(`:scope > .children > .node[data-id="${child.id}"]`)?.classList.toggle("collapsed", hide);
+    }
+    saveSet("collapsed", collapsed);
+    update();
+  });
+  return button;
+}
+
 // Чек-лист в описании (Markdown «- [ ]» / «- [x]»): сколько отмечено из скольких; пустые пункты не считаются;
 // меньше двух пунктов — null
 function countChecklist(description) {
@@ -330,6 +353,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   const titleCell = el("span", "title-cell");
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
+  if (depth === 0 && task.children.some((c) => c.children.length)) titleCell.append(renderGrandToggle(task, node));
   if (repeats) titleCell.append(renderRepeat(task, repeats));
   if (task.due_date) titleCell.append(renderDue(task));
   // Двойной клик по пустому месту после названия — переименовать прямо в списке
