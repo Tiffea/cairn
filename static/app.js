@@ -1028,7 +1028,7 @@ function togglePanel() {
 }
 
 // Горячие клавиши по физической клавише (работают в любой раскладке):
-// G — граф, L — список, K — канбан, T — день/ночь, [ — панель; ⌘G — граф, ⌘\ — панель (откуда угодно)
+// G — граф, L — список, K — канбан, S — настройки, T — день/ночь, [ — панель; ⌘G — граф, ⌘\ — панель (откуда угодно)
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.code === "KeyG") {
     event.preventDefault();
@@ -1044,6 +1044,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyG") location.hash = "#/graph";
   if (event.code === "KeyL") location.hash = "#/list";
   if (event.code === "KeyK") location.hash = "#/board";
+  if (event.code === "KeyS") location.hash = "#/settings";
   if (event.code === "KeyT") document.getElementById("theme-toggle").click();
   if (event.code === "BracketLeft") togglePanel();
 });
