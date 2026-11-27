@@ -1,6 +1,7 @@
 from collections import defaultdict
 
-FIELDS = ("id", "parent_id", "title", "description", "done_criteria", "priority", "story_points",
+FIELDS = ("id", "parent_id", "title", "description", "done_criteria", "priority", "repeat_target", "repeat_done",
+          "story_points",
           "actual_points", "status", "position", "created_at", "done_at")
 
 
@@ -18,6 +19,15 @@ def progress_weight(task):
     if weight == 0 and task["parent_id"] is not None:
         return 1
     return weight
+
+
+# Сколько веса листа уже сделано: закрыт — весь; мультизадача — доля выполненных повторов
+def leaf_done_weight(task, weight):
+    if task["status"] == "done":
+        return weight
+    if task["repeat_target"]:
+        return weight * min(task["repeat_done"], task["repeat_target"]) / task["repeat_target"]
+    return 0
 
 
 # Дерево от root_id с весом и процентом каждого узла
@@ -40,7 +50,7 @@ def build_tree(rows, root_id):
             node["done_weight"] = sum(c["done_weight"] for c in node["children"])
         else:
             node["weight"] = progress_weight(task)
-            node["done_weight"] = node["weight"] if task["status"] == "done" else 0
+            node["done_weight"] = leaf_done_weight(task, node["weight"])
 
         # Процент; None при нулевом весе (показывается как «—»)
         node["percent"] = node["done_weight"] / node["weight"] * 100 if node["weight"] else None

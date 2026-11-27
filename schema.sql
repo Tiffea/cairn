@@ -10,6 +10,10 @@ CREATE TABLE IF NOT EXISTS tasks (
     done_criteria TEXT,
     priority      INTEGER NOT NULL DEFAULT 0 CHECK (priority IN (0, 1)),
 
+    -- Мультизадача: сколько раз сделать (пусто — обычная задача) и сколько уже сделано
+    repeat_target INTEGER CHECK (repeat_target IS NULL OR repeat_target BETWEEN 2 AND 100),
+    repeat_done   INTEGER NOT NULL DEFAULT 0 CHECK (repeat_done >= 0),
+
     -- Вес: оценка 1–5 (0 — без оценки) и поправка по факту, только значения шкалы
     story_points  INTEGER NOT NULL DEFAULT 0
                   CHECK (story_points BETWEEN 0 AND 5),

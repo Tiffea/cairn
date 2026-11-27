@@ -8,6 +8,7 @@ const apPicker = createSegmented(document.getElementById("editor-ap"),
 const statusEl = document.getElementById("editor-status");
 const criteriaInput = document.getElementById("editor-criteria");
 const priorityInput = document.getElementById("editor-priority");
+const repeatInput = document.getElementById("editor-repeat");
 const VENDOR = "/static/vendor/toastui";
 
 let editorTask = null;
@@ -99,6 +100,8 @@ async function openEditor(task) {
   criteriaInput.value = task.done_criteria || "";
   fitCriteria();
   priorityInput.checked = Boolean(task.priority);
+  repeatInput.value = task.repeat_target ?? "";
+  repeatInput.disabled = task.children.length > 0;
   spPicker.set(task.story_points);
   apPicker.set(task.actual_points ?? null);
   apPicker.setDisabled(task.children.length > 0);
@@ -149,6 +152,15 @@ criteriaInput.addEventListener("input", () => {
 
 // Приоритет: сохранить сразу
 priorityInput.addEventListener("change", () => scheduleSave({ priority: priorityInput.checked }));
+
+// Повторов: пусто — обычная задача, 2–100 — мультизадача
+repeatInput.addEventListener("change", () => {
+  const value = repeatInput.value.trim();
+  if (value === "") return scheduleSave({ repeat_target: null });
+  const number = Math.round(Number(value));
+  if (number >= 2 && number <= 100) scheduleSave({ repeat_target: number });
+  else setStatus("Повторов: от 2 до 100 или пусто");
+});
 
 // Закрытие: кнопка «←» и Esc
 document.getElementById("editor-close").addEventListener("click", closeEditor);

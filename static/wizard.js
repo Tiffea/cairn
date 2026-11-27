@@ -5,6 +5,7 @@ const quickAddEl = document.getElementById("quick-add");
 const quickChipsEl = document.getElementById("quick-chips");
 let wizardParentId = null;
 let parentItems = [];
+let wizardRepeat = null;
 const pointsPicker = createSegmented(document.getElementById("wizard-points"),
   SCALE.map((p) => ({ value: p, label: String(p) })));
 
@@ -37,9 +38,10 @@ function findParents(query) {
     .slice(0, 50);
 }
 
-// Разобрать строку: ! приоритет, ^ milestone, #родитель, *5 оценка, :: когда сделано; остальное — цель
+// Разобрать строку: ! приоритет, ^ milestone, #родитель, *5 оценка, x5 повторов, :: когда сделано; остальное — цель
 function parseQuick(text) {
-  const result = { title: "", criteria: null, priority: false, milestone: false, points: null, parentQuery: null };
+  const result = { title: "", criteria: null, priority: false, milestone: false, points: null, parentQuery: null,
+                   repeat: null };
   const cut = text.indexOf("::");
   if (cut >= 0) {
     result.criteria = text.slice(cut + 2).trim() || null;
@@ -48,7 +50,9 @@ function parseQuick(text) {
   const words = [];
   for (const word of text.split(/\s+/).filter(Boolean)) {
     const points = word.match(/^\*(\d+)$/);
+    const repeat = word.match(/^[xх×](\d+)$/i);
     if (word === "!") result.priority = true;
+    else if (repeat && Number(repeat[1]) >= 2 && Number(repeat[1]) <= 100) result.repeat = Number(repeat[1]);
     else if (word === "^") result.milestone = true;
     else if (points && POINTS.includes(Number(points[1]))) result.points = Number(points[1]);
     else if (word.startsWith("#") && word.length > 1) result.parentQuery = word.slice(1).replaceAll("_", " ");
@@ -71,7 +75,7 @@ function renderChips() {
   const text = quickAddEl.elements.title.value;
   if (!text.trim()) {
     quickChipsEl.replaceChildren(el("span", "",
-      "! приоритет · #родитель · *5 оценка · ^ milestone · :: когда сделано · Enter — карточка · ⌘Enter — сразу"));
+      "! приоритет · #родитель · *3 оценка · x5 повторов · ^ milestone · :: когда сделано · Enter — карточка · ⌘Enter — сразу"));
     return;
   }
   const parsed = parseQuick(text);
@@ -81,7 +85,8 @@ function renderChips() {
   if (parsed.milestone) chips.push(el("span", "chip", "◆ milestone"));
   else if (parsed.parentQuery && !parent) chips.push(el("span", "chip warn", `# «${parsed.parentQuery}» не найдено`));
   else if (parent) chips.push(el("span", "chip", `в: ${parent.title}`));
-  if (parsed.points !== null) chips.push(el("span", "chip", `${parsed.points} SP`));
+  if (parsed.points !== null) chips.push(el("span", "chip", `оценка ${parsed.points}`));
+  if (parsed.repeat) chips.push(el("span", "chip", `×${parsed.repeat} повторов`));
   if (parsed.criteria) chips.push(el("span", "chip", `готово, когда: ${parsed.criteria}`));
   quickChipsEl.replaceChildren(...chips);
 }
@@ -109,6 +114,7 @@ async function createFromQuick() {
   const error = await createTask({
     title: parsed.title, done_criteria: parsed.criteria, priority: parsed.priority,
     parent_id: parsed.milestone ? null : parent.id, story_points: parsed.milestone ? 0 : parsed.points ?? 0,
+    repeat_target: parsed.milestone ? null : parsed.repeat,
   });
   if (error) quickChipsEl.replaceChildren(el("span", "chip warn", error));
   else { quickAddEl.reset(); renderChips(); }
@@ -161,6 +167,7 @@ function openWizard(prefill = {}) {
   f.priority.checked = Boolean(prefill.priority);
   f.milestone.checked = Boolean(prefill.milestone);
   pointsPicker.set(prefill.points ?? 0);
+  wizardRepeat = prefill.repeat ?? null;
   const parent = prefill.parent ?? resolveParent({ milestone: false, parentQuery: null });
   wizardParentId = parent?.id ?? null;
   f.search.value = parent ? parent.title : prefill.parentQuery ?? "";
@@ -190,6 +197,7 @@ async function createFromWizard() {
   const error = await createTask({
     title: f.title.value.trim(), done_criteria: f.criteria.value.trim() || null, priority: f.priority.checked,
     parent_id: f.milestone.checked ? null : wizardParentId, story_points: f.milestone.checked ? 0 : pointsPicker.get(),
+    repeat_target: f.milestone.checked ? null : wizardRepeat,
   });
   if (error) errorEl.textContent = error;
   else { closeWizard(); quickAddEl.reset(); renderChips(); }

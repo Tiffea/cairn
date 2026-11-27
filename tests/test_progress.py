@@ -6,7 +6,7 @@ from progress import build_tree
 # Строка задачи с разумными значениями по умолчанию
 def task(id, parent_id=None, sp=0, actual=None, status="open", position=0):
     return {"id": id, "parent_id": parent_id, "title": f"t{id}", "description": None,
-            "done_criteria": None, "priority": 0,
+            "done_criteria": None, "priority": 0, "repeat_target": None, "repeat_done": 0,
             "story_points": sp, "actual_points": actual, "status": status,
             "position": position, "created_at": "2026-11-26 00:00:00", "done_at": None}
 

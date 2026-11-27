@@ -522,6 +522,19 @@ body.sidebar .graph-panel { top: 16px; }
 .search-results .meta { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .search-card .keys { color: var(--muted); font-size: 12px; }
 
+/* Счётчик мультизадачи «3/5 +1» рядом с названием */
+.repeat-pill {
+  flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 1px 4px 1px 8px;
+  border: 1px solid var(--moss); border-radius: 999px; background: none; cursor: pointer;
+  color: var(--moss); font-size: 12px; font-variant-numeric: tabular-nums; user-select: none;
+}
+.repeat-plus { padding: 0 6px; border-radius: 999px; background: var(--moss); color: var(--bg); font-weight: 600; }
+.repeat-pill:hover .repeat-plus { filter: brightness(1.1); }
+.done .repeat-pill { opacity: 0.7; padding-right: 8px; }
+.repeat-input {
+  width: 56px; padding: 2px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px;
+}
+
 /* Значок копилки у milestone в списке */
 .title-cell { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .points-badge {

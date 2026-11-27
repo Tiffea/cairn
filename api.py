@@ -33,13 +33,16 @@ def bad_request(message):
     return {"error": message}, 400
 
 
-# Проверка «когда считается сделанной» (строка или null) и приоритета (true/false)
+# Проверка «когда считается сделанной» (строка или null), приоритета (true/false) и повторов (2–100 или null)
 def check_criteria_and_priority(data):
     criteria = data.get("done_criteria")
     if criteria is not None and not isinstance(criteria, str):
         return "done_criteria должен быть строкой"
     if "priority" in data and not isinstance(data["priority"], bool):
         return "priority должен быть true или false"
+    target = data.get("repeat_target")
+    if target is not None and (type(target) is not int or not 2 <= target <= 100):
+        return "repeat_target должен быть числом от 2 до 100 или null"
     return None
 
 
@@ -122,10 +125,10 @@ def create_task():
     # Вставка и открытие закрытых предков — одной транзакцией
     with db:
         cur = db.execute(
-            "INSERT INTO tasks (parent_id, title, description, done_criteria, priority, story_points, position) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tasks (parent_id, title, description, done_criteria, priority, repeat_target, "
+            "story_points, position) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
             (parent_id, title, data.get("description"), data.get("done_criteria"),
-             int(data.get("priority", False)), story_points, position))
+             int(data.get("priority", False)), data.get("repeat_target"), story_points, position))
         if parent_id is not None:
             points.reopen_chain(db, parent_id)
 
@@ -190,7 +193,7 @@ def reopen_task(task_id):
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
 
-EDITABLE = ("title", "description", "done_criteria", "priority", "story_points", "actual_points")
+EDITABLE = ("title", "description", "done_criteria", "priority", "repeat_target", "story_points", "actual_points")
 
 
 # Изменить поля задачи; статус меняется только через close/reopen
@@ -289,3 +292,35 @@ def delete_task(task_id):
         db.execute("DELETE FROM tasks WHERE id = ?", (task_id,))
 
     return {"deleted": count}
+
+
+# Мультизадача: +1 или −1 выполненный повтор. На последнем повторе задача закрывается
+# (баллы в копилку — как при обычном закрытии); −1 у закрытой открывает её снова (баллы списываются)
+@bp.post("/tasks/<int:task_id>/repeat")
+def repeat_task(task_id):
+    data = request.get_json(silent=True) or {}
+    delta = data.get("delta", 1)
+    if delta not in (1, -1) or type(delta) is not int:
+        return bad_request("delta должен быть 1 или -1")
+    db = get_db()
+    task = db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone()
+    if task is None:
+        abort(404)
+    if not task["repeat_target"]:
+        return bad_request("это не мультизадача")
+    if db.execute("SELECT 1 FROM tasks WHERE parent_id = ?", (task_id,)).fetchone():
+        return bad_request("у мультизадачи не должно быть подзадач")
+
+    target = task["repeat_target"]
+    done = max(0, min(target, task["repeat_done"] + delta))
+    with db:
+        if task["status"] == "done" and delta == -1:
+            points.reopen_chain(db, task_id)
+            done = target - 1
+        db.execute("UPDATE tasks SET repeat_done = ? WHERE id = ?", (done, task_id))
+        if done == target and task["status"] == "open":
+            leaves = points.open_leaves(db, task_id)
+            db.execute(CLOSE_SUBTREE_SQL, (task_id,))
+            points.credit(db, leaves)
+
+    return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())

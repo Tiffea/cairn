@@ -55,7 +55,8 @@ def pct(value):
 # Дерево в виде текстового списка с отступами — компактно и удобно читать
 def outline(task, depth=0):
     mark = "x" if task["status"] == "done" else " "
-    line = f"{'  ' * depth}- [{mark}] {task['title']} (id {task['id']}, {task['weight']} SP, {pct(task['percent'])})"
+    repeat = f", повторы {task['repeat_done']}/{task['repeat_target']}" if task.get("repeat_target") else ""
+    line = f"{'  ' * depth}- [{mark}] {task['title']} (id {task['id']}, {task['weight']} SP, {pct(task['percent'])}{repeat})"
     return "\n".join([line, *(outline(child, depth + 1) for child in task["children"])])
 
 
@@ -79,13 +80,14 @@ def get_tree(task_id: int) -> str:
 @server.tool()
 def add_task(title: str, parent_id: int | None = None, story_points: int = 0,
              done_criteria: str | None = None, priority: bool = False,
-             description: str | None = None) -> str:
+             description: str | None = None, repeat_target: int | None = None) -> str:
     """Добавить задачу. title — конкретная измеримая цель (не «Linux», а «ответить на основные вопросы
     собеседования по Linux»). done_criteria — когда задача считается сделанной. priority — приоритетная ли.
     parent_id — куда (без него создаётся новый milestone). story_points — оценка 1–5 (0 — без оценки).
-    description — Markdown, можно с чекбоксами - [ ]."""
+    description — Markdown, можно с чекбоксами - [ ]. repeat_target — мультизадача: сколько раз сделать (2–100)."""
     body = {"title": title, "parent_id": parent_id, "story_points": story_points, "priority": priority}
-    for key, value in (("done_criteria", done_criteria), ("description", description)):
+    for key, value in (("done_criteria", done_criteria), ("description", description),
+                       ("repeat_target", repeat_target)):
         if value is not None:
             body[key] = value
     task = ok(*call("POST", "/tasks", body))
@@ -111,10 +113,12 @@ def close_task(task_id: int, actual_points: int | None = None, force: bool = Fal
 @server.tool()
 def update_task(task_id: int, title: str | None = None, description: str | None = None,
                 story_points: int | None = None, actual_points: int | None = None,
-                priority: bool | None = None, done_criteria: str | None = None) -> str:
+                priority: bool | None = None, done_criteria: str | None = None,
+                repeat_target: int | None = None) -> str:
     """Изменить задачу: меняются только переданные поля. story_points и actual_points — 1–5
     (actual_points только у листа; 0 — сбросить поправку). done_criteria — когда задача считается сделанной
-    (пустая строка — убрать). description — Markdown целиком, заменяет старое описание."""
+    (пустая строка — убрать). description — Markdown целиком, заменяет старое описание.
+    repeat_target — сделать мультизадачей на N повторов (2–100); 0 — снова обычная задача."""
     body = {}
     for key, value in (("title", title), ("description", description), ("story_points", story_points),
                        ("priority", priority)):
@@ -124,10 +128,21 @@ def update_task(task_id: int, title: str | None = None, description: str | None 
         body["actual_points"] = actual_points or None
     if done_criteria is not None:
         body["done_criteria"] = done_criteria.strip() or None
+    if repeat_target is not None:
+        body["repeat_target"] = repeat_target or None
     if not body:
         raise ToolError("Нечего менять — передай хотя бы одно поле.")
     task = ok(*call("PATCH", f"/tasks/{task_id}", body))
     return f"Изменена задача «{task['title']}» (id {task['id']}): {', '.join(body)}."
+
+
+@server.tool()
+def add_repeat(task_id: int, delta: int = 1) -> str:
+    """Мультизадача: засчитать выполненный повтор (delta=1) или отменить (delta=-1).
+    На последнем повторе задача закрывается сама."""
+    task = ok(*call("POST", f"/tasks/{task_id}/repeat", {"delta": delta}))
+    state = "закрыта" if task["status"] == "done" else "открыта"
+    return f"«{task['title']}»: {task['repeat_done']}/{task['repeat_target']}, {state}."
 
 
 @server.tool()

@@ -182,6 +182,32 @@ function renderDelete(task) {
   return button;
 }
 
+// Счётчик мультизадачи «3/5 +1»: клик — засчитать повтор, правый клик или долгое нажатие — отменить
+function renderRepeat(task, repeats) {
+  const button = el("button", "repeat-pill", `${repeats.done}/${repeats.total}`);
+  if (task.status !== "done") button.append(el("span", "repeat-plus", "+1"));
+  button.title = "Клик — +1 повтор; правый клик или долгое нажатие — −1";
+  const send = (delta) => act(() => api(`/tasks/${task.id}/repeat`, { method: "POST", body: { delta } }));
+  let holdTimer = null;
+  let held = false;
+  button.addEventListener("pointerdown", () => {
+    held = false;
+    holdTimer = setTimeout(() => { held = true; send(-1); }, 550);
+  });
+  button.addEventListener("pointerup", () => clearTimeout(holdTimer));
+  button.addEventListener("pointerleave", () => clearTimeout(holdTimer));
+  button.addEventListener("click", () => {
+    if (held || task.status === "done") return;
+    send(1);
+  });
+  button.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    clearTimeout(holdTimer);
+    send(-1);
+  });
+  return button;
+}
+
 // Значок копилки у milestone: баланс; клик — панель наград
 function renderPointsBadge(task) {
   const badge = el("button", "points-badge", `◆ ${pointsById.get(task.id) ?? 0}`);
@@ -214,11 +240,13 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   bar.append(fill);
   // Шкала только у узлов с двумя и более детьми; у остальных место остаётся пустым,
   // а если в описании 2+ чекбокса — там шкала чек-листа («3/5»), на процент задачи она не влияет
-  const checklist = task.children.length < 2 ? countChecklist(task.description) : null;
+  const repeats = task.repeat_target && !task.children.length
+    ? { done: Math.min(task.repeat_done, task.repeat_target), total: task.repeat_target } : null;
+  const checklist = repeats ?? (task.children.length < 2 ? countChecklist(task.description) : null);
   if (checklist) {
     bar.classList.add("bar-checklist");
     fill.style.width = `${(checklist.done / checklist.total) * 100}%`;
-    bar.title = "Чек-лист в описании задачи";
+    bar.title = repeats ? "Повторы мультизадачи" : "Чек-лист в описании задачи";
   } else if (task.children.length < 2) {
     bar.classList.add("bar-off");
   }
@@ -227,6 +255,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   const titleCell = el("span", "title-cell");
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
+  if (repeats) titleCell.append(renderRepeat(task, repeats));
   // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
   const percent = el("span", "percent",
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
@@ -427,7 +456,7 @@ function makeAddRow(parentId, persistent, parentTitle) {
     try {
       await api("/tasks", { method: "POST", body: {
         title: parsed.title, parent_id: parentId, done_criteria: parsed.criteria,
-        priority: parsed.priority, story_points: parsed.points ?? 0,
+        priority: parsed.priority, story_points: parsed.points ?? 0, repeat_target: parsed.repeat,
       } });
     } catch (err) {
       alert(err.message);
