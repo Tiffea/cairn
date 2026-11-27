@@ -24,18 +24,21 @@ let filling = false;
 let saveTimer = null;
 let pendingSave = null;
 
-// Подключить скрипт или стиль один раз; промис — когда загрузится
+// Подключить скрипт или стиль один раз; промис — когда загрузится (повторный вызов ждёт ту же загрузку)
+const assetLoads = new Map();
 function loadAsset(url) {
-  if (document.querySelector(`[data-asset="${url}"]`)) return Promise.resolve();
-  return new Promise((resolve, reject) => {
-    const isCss = url.endsWith(".css");
-    const tag = document.createElement(isCss ? "link" : "script");
-    if (isCss) { tag.rel = "stylesheet"; tag.href = url; } else { tag.src = url; }
-    tag.dataset.asset = url;
-    tag.onload = resolve;
-    tag.onerror = () => reject(new Error(`не загрузилось: ${url}`));
-    document.head.append(tag);
-  });
+  if (!assetLoads.has(url)) {
+    assetLoads.set(url, new Promise((resolve, reject) => {
+      const isCss = url.endsWith(".css");
+      const tag = document.createElement(isCss ? "link" : "script");
+      if (isCss) { tag.rel = "stylesheet"; tag.href = url; } else { tag.src = url; }
+      tag.dataset.asset = url;
+      tag.onload = resolve;
+      tag.onerror = () => { assetLoads.delete(url); reject(new Error(`не загрузилось: ${url}`)); };
+      document.head.append(tag);
+    }));
+  }
+  return assetLoads.get(url);
 }
 
 // Создать Toast UI при первом открытии редактора
@@ -261,11 +264,11 @@ function renderRelated() {
     row.append(el("span", "related-dot"), el("span", "related-title", task.title));
     if (task.due_date) row.append(renderDue(task));
     if (task.children.length) row.append(el("span", "related-meta", formatPercent(task.percent)));
-    row.addEventListener("click", async () => {
+    // Открыть — двойным кликом (одиночный ничего не делает); правый клик — «Показать на графе»
+    row.addEventListener("dblclick", async () => {
       await flushSave();
       openEditor(findTask(currentTrees, task.id).task);
     });
-    // Правый клик — «Показать на графе»
     row.addEventListener("contextmenu", (event) => {
       event.preventDefault();
       openRelatedMenu(task, event.clientX, event.clientY);

@@ -509,7 +509,11 @@ function updateView(view, starts) {
   syncData(view.edges, edges);
   if (view.needsFit && visible.length) {
     view.needsFit = false;
-    view.network.once("stabilized", () => view.network.fit({ animation: { duration: 300 } }));
+    // Первое наполнение: когда узлы разложатся — вписать граф в экран или, если ждём задачу, подлететь к ней
+    view.network.once("stabilized", () => {
+      if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
+      else view.network.fit({ animation: { duration: 300 } });
+    });
   }
 }
 
@@ -783,13 +787,15 @@ async function showGraph(id = null) {
     graphFilterId = id;
     graphView.needsFit = true;
   }
+  if (pendingGraphFocus !== null) {
+    graphView.focusOnStable = pendingGraphFocus;
+    pendingGraphFocus = null;
+  }
+  const firstFill = graphView.needsFit;
   refreshGraphs();
   graphView.network.redraw();
-  if (pendingGraphFocus !== null) {
-    const id = pendingGraphFocus;
-    pendingGraphFocus = null;
-    setTimeout(() => focusNode(graphView, id), 350);
-  }
+  // Граф уже разложен — подлететь сразу (при первом наполнении это сделает обработчик «stabilized»)
+  if (graphView.focusOnStable != null && !firstFill) setTimeout(() => focusNode(graphView, graphView.focusOnStable), 300);
 }
 
 // Показать задачу на графе: ветка к ней разворачивается (и закрытая видна), граф подлетает к узлу,
@@ -810,6 +816,7 @@ function focusOnGraph(taskId) {
 }
 
 function focusNode(view, id) {
+  view.focusOnStable = null;
   if (!view.network || !view.nodes.get(id)) return;
   view.network.focus(id, { scale: 1.3, animation: { duration: 700, easingFunction: "easeInOutQuad" } });
   view.network.selectNodes([id]);
@@ -1058,3 +1065,8 @@ document.getElementById("nav-back").addEventListener("click", () => history.back
 document.getElementById("nav-forward").addEventListener("click", () => history.forward());
 
 treeListeners.push(refreshGraphs);
+
+// Библиотека графа подгружается заранее, когда браузер свободен, — первый переход на граф без ожидания
+const preloadGraph = () => loadAsset("/static/vendor/vis-network/vis-network.min.js").catch(() => {});
+if ("requestIdleCallback" in window) requestIdleCallback(preloadGraph, { timeout: 3000 });
+else setTimeout(preloadGraph, 1500);
