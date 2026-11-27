@@ -584,6 +584,7 @@ function renderAll() {
 function renderList() {
   drawList();
   placeAddRows();
+  if (typeof applyListFilter === "function") applyListFilter();
 }
 
 // Список: все milestones или только выбранная задача с её детьми (listFocusId) и путём сверху

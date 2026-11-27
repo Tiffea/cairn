@@ -53,6 +53,7 @@ function renderBoard() {
   const add = el("button", "board-add-col", "+ колонка");
   add.addEventListener("click", addColumn);
   boardEl.replaceChildren(...columns, add);
+  if (typeof applyBoardFilter === "function") applyBoardFilter();
 }
 
 // Колонка: заголовок (название, «2/3», меню ⋯), карточки, «+ взять задачу»
