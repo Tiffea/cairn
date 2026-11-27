@@ -265,6 +265,11 @@ function renderRelated() {
       await flushSave();
       openEditor(findTask(currentTrees, task.id).task);
     });
+    // Правый клик — «Показать на графе»
+    row.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      openRelatedMenu(task, event.clientX, event.clientY);
+    });
     return row;
   };
   const parts = [];
@@ -273,6 +278,39 @@ function renderRelated() {
              ...found.task.children.map((child) => item(child, "down")), relatedAddRow());
   relatedEl.replaceChildren(el("div", "related-heading", "Связанные"), ...parts);
 }
+
+// Меню связанной задачи: «Показать на графе» — закрыть редактор и подлететь к узлу; «Открыть»
+const relatedMenu = el("div", "task-menu related-menu");
+relatedMenu.hidden = true;
+document.body.append(relatedMenu);
+
+function openRelatedMenu(task, x, y) {
+  const show = el("button", "chip-btn", "◉ Показать на графе");
+  show.addEventListener("click", async () => {
+    relatedMenu.hidden = true;
+    await closeEditor();
+    focusOnGraph(task.id);
+  });
+  const open = el("button", "chip-btn", "Открыть");
+  open.addEventListener("click", async () => {
+    relatedMenu.hidden = true;
+    await flushSave();
+    openEditor(findTask(currentTrees, task.id).task);
+  });
+  const box = el("div", "task-menu-actions");
+  box.append(show, open);
+  relatedMenu.replaceChildren(el("div", "task-menu-title", task.title), box);
+  relatedMenu.hidden = false;
+  const { width, height } = relatedMenu.getBoundingClientRect();
+  relatedMenu.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
+  relatedMenu.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`;
+}
+document.addEventListener("pointerdown", (event) => {
+  if (!relatedMenu.hidden && !relatedMenu.contains(event.target)) relatedMenu.hidden = true;
+}, true);
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !relatedMenu.hidden) { relatedMenu.hidden = true; event.stopImmediatePropagation(); }
+}, true);
 
 // Строка «+ Новая подзадача» под «Ниже»: Enter — создать, курсор остаётся для следующей
 function relatedAddRow() {

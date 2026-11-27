@@ -785,6 +785,39 @@ async function showGraph(id = null) {
   }
   refreshGraphs();
   graphView.network.redraw();
+  if (pendingGraphFocus !== null) {
+    const id = pendingGraphFocus;
+    pendingGraphFocus = null;
+    setTimeout(() => focusNode(graphView, id), 350);
+  }
+}
+
+// Показать задачу на графе: ветка к ней разворачивается (и закрытая видна), граф подлетает к узлу,
+// узел выделяется и дважды пульсирует
+let pendingGraphFocus = null;
+function focusOnGraph(taskId) {
+  const path = findPath(currentTrees, taskId);
+  if (!path) return;
+  let changed = false;
+  for (const t of path.slice(0, -1)) {
+    if (graphCollapsed.has(t.id)) { graphCollapsed.delete(t.id); changed = true; }
+  }
+  if (changed) saveSet("graphCollapsed", graphCollapsed);
+  if (path.at(-1).status === "done" && path.length > 1) branchShowDone.add(path.at(-2).id);
+  pendingGraphFocus = taskId;
+  if (location.hash === "#/graph") showGraph(null);
+  else location.hash = "#/graph";
+}
+
+function focusNode(view, id) {
+  if (!view.network || !view.nodes.get(id)) return;
+  view.network.focus(id, { scale: 1.3, animation: { duration: 700, easingFunction: "easeInOutQuad" } });
+  view.network.selectNodes([id]);
+  if (reducedMotion) return;
+  const now = performance.now();
+  view.effects.push({ id, kind: "pulse", start: now, delay: 700, duration: 700 },
+                    { id, kind: "pulse", start: now, delay: 1400, duration: 700 });
+  if (!view.effectFrame) view.effectFrame = requestAnimationFrame(() => effectStep(view));
 }
 
 // Клик по узлу: Alt + клик — свернуть/развернуть ветку (обычный клик ничего не делает,

@@ -677,6 +677,8 @@ body.compact #view-materials { padding-top: 64px; }
 .related-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 .related-meta { color: var(--muted); font-size: 12px; }
 .related-add { margin: 2px 0 0 18px; }
+.related-menu { min-width: 220px; z-index: 95; }
+.related-menu .task-menu-actions { border-bottom: 0; padding-bottom: 0; }
 /* Строка новой подзадачи рядом с узлом графа */
 .graph-add {
   position: fixed; z-index: 60; display: flex; align-items: center; gap: 8px; width: min(340px, calc(100vw - 16px));
