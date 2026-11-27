@@ -274,7 +274,8 @@ def delete_column(column_id):
     return "", 204
 
 
-# Поставить задачу на доску или переставить. Брать можно задачу без внуков и со сроком.
+# Поставить задачу на доску или переставить. Брать можно задачу без внуков; срок нужен самостоятельной задаче
+# (подзадачам темы, которая уже на доске, срок не нужен).
 # Задача с подзадачами, которой ещё нет на доске, встаёт в колонку тем, а её подзадачи — в колонку
 # подзадач (срок им не ставится — он только у самой темы). В колонку «выполненные» — ветка закрывается (баллы);
 # из неё в рабочую — открывается снова
@@ -298,7 +299,10 @@ def put_on_board(task_id):
         return bad_request("колонка с доски другого milestone")
     if db.execute(GRANDCHILD_SQL, (task_id,)).fetchone():
         return bad_request("на доску можно взять задачу, у подзадач которой нет своих подзадач")
-    if not task["due_date"]:
+    # Срок нужен только самостоятельной задаче (или теме); подзадаче темы, которая уже на доске, — нет
+    parent_on_board = db.execute("SELECT board_column_id FROM tasks WHERE id = ?",
+                                 (task["parent_id"],)).fetchone()["board_column_id"] is not None
+    if not task["due_date"] and not parent_on_board:
         return bad_request("чтобы взять задачу на доску, поставь ей срок", need_due=True)
 
     children = db.execute("SELECT * FROM tasks WHERE parent_id = ? ORDER BY position, id", (task_id,)).fetchall()

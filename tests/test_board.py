@@ -179,3 +179,16 @@ def test_remove_topic_with_children(client, insert):
     board = client.get("/api/milestones/1/board").json
     assert all(not c["tasks"] for c in board["columns"])
     assert client.get("/api/tasks/3/tree").json["status"] == "open"
+
+
+# Подзадачи темы на доске переставляются между колонками без срока; самостоятельной задаче срок нужен
+def test_children_move_without_due(client, insert):
+    cols = setup(client, insert)
+    client.patch("/api/tasks/2", json={"due_date": "2026-12-10"})
+    client.post("/api/tasks/2/board", json={"column_id": cols["Тема"]})
+    assert client.get("/api/tasks/4/tree").json["due_date"] is None
+    resp = client.post("/api/tasks/4/board", json={"column_id": cols["Сегодня"]})
+    assert resp.status_code == 200
+    assert card_titles(resp.json)["Сегодня"] == ["b"]
+    client.delete("/api/tasks/2/board")
+    assert client.post("/api/tasks/4/board", json={"column_id": cols["Сегодня"]}).json["need_due"]

@@ -360,7 +360,9 @@ async function fillBoardRow(task, box) {
 // Возвращает true, если получилось
 async function takeToBoard(task, columnId) {
   try {
-    if (!task.due_date) {
+    // срок спрашиваем только у самостоятельной задачи; у подзадачи темы на доске — не нужен
+    const parent = findPath(currentTrees, task.id)?.at(-2);
+    if (!task.due_date && !parent?.board_column_id) {
       const due = await askDue(task.title);
       if (!due) return false;
       await api(`/tasks/${task.id}`, { method: "PATCH", body: { due_date: due } });
