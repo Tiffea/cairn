@@ -3,7 +3,9 @@ const milestoneListEl = document.getElementById("milestone-list");
 const graphPanelEl = document.getElementById("graph-panel");
 const panelBodyEl = document.getElementById("panel-body");
 const graphCollapsed = new Set(loadSet("graphCollapsed"));
-const branchShowDone = new Set(loadSet("graphBranchDone"));
+// «Показать сделанные» у отдельной ветки больше не включается из меню; старые пометки сбрасываются
+const branchShowDone = new Set();
+saveSet("graphBranchDone", branchShowDone);
 const LEVEL_MS = 120;
 const GLOW = [1, 0.2, 0.08, 0.05, 0.02, 0.01];
 const GLOW_MS = 250;
@@ -71,7 +73,9 @@ async function ensureNetwork(view) {
   applyEdgeWidth(view);
   applyRepulsion(view);
   view.network.on("click", (params) => onGraphClick(view, params));
+  // Двойной клик — показать ветку отдельно в списке
   view.network.on("doubleClick", (params) => {
+    clearTimeout(graphClickTimer);
     if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
   });
   // Правый клик по узлу — меню задачи (оценка, приоритет, срок, канбан)
@@ -79,10 +83,9 @@ async function ensureNetwork(view) {
   const nodeMenu = (params) => {
     const id = view.network.getNodeAt(params.pointer.DOM);
     if (id === undefined) return;
+    clearTimeout(graphClickTimer);
     const rect = view.el.getBoundingClientRect();
-    const task = view.tasks.get(id);
-    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y,
-                 task ? graphNodeActions(view, task) : []);
+    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y);
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
@@ -706,28 +709,23 @@ async function showGraph(id = null) {
   graphView.network.redraw();
 }
 
-// Клик: по узлу — меню, по пустому месту — закрыть меню
-// Левый клик по графу меню не открывает (меню — по правому клику)
-function onGraphClick() {
+// Клик по узлу: обычный — открыть редактор (с паузой 250 мс, чтобы двойной клик успел его отменить),
+// Alt + клик — свернуть/развернуть ветку; по пустому месту — закрыть меню
+let graphClickTimer = null;
+function onGraphClick(view, params) {
   closeGraphMenu();
-}
-
-// Действия узла для меню правого клика: открыть, свернуть/развернуть, сделанные, показать отдельно
-function graphNodeActions(view, task) {
-  const branch = task.children.length > 0;
-  return [
-    { label: "Открыть", run: () => openEditor(task) },
-    branch && { label: graphCollapsed.has(task.id) ? "Развернуть ветку" : "Свернуть ветку", run: () => {
-      toggleInSet(graphCollapsed, "graphCollapsed", task.id);
-      updateViewAnimated(view, graphStarts(currentTrees));
-      renderCollapsedNote(currentTrees);
-    } },
-    branch && { label: branchShowDone.has(task.id) ? "Скрыть сделанные" : "Показать сделанные", run: () => {
-      toggleInSet(branchShowDone, "graphBranchDone", task.id);
-      refreshGraphs();
-    } },
-    { label: "Показать отдельно", run: () => { location.hash = `#/list/${task.id}`; } },
-  ].filter(Boolean);
+  clearTimeout(graphClickTimer);
+  if (!params.nodes.length) return;
+  const task = view.tasks.get(params.nodes[0]);
+  if (!task) return;
+  if (params.event.srcEvent?.altKey) {
+    if (!task.children.length) return;
+    toggleInSet(graphCollapsed, "graphCollapsed", task.id);
+    updateViewAnimated(view, graphStarts(currentTrees));
+    renderCollapsedNote(currentTrees);
+    return;
+  }
+  graphClickTimer = setTimeout(() => openEditor(task), 250);
 }
 
 // Закрыть меню задачи (при зуме, перетаскивании, клике по графу)

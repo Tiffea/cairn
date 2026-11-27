@@ -130,6 +130,7 @@ body:not([data-view="graph"]) #graph-panel { display: none; }
 }
 label.setting { cursor: pointer; }
 label.setting:hover { background: var(--bg); }
+.setting-hint { margin: 6px 6px 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .setting input[type="range"] { width: 104px; accent-color: var(--fill); }
 .setting .segmented button { min-width: 0; padding: 2px 8px; font-size: 12px; }
 
