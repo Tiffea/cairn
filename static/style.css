@@ -231,11 +231,7 @@ nav { display: flex; align-items: center; }
 @media (hover: none) { .row-actions { max-height: 28px; opacity: 1; margin-top: 2px; } }
 .row-actions button { border: 0; background: none; padding: 2px 0; cursor: pointer; font-size: 12px; }
 .row-actions > * { flex: none; white-space: nowrap; }
-.row-sp:empty { display: none; }
-@media (max-width: 520px) {
-  .row-actions { gap: 12px; }
-  .row-sp-label { display: none; }
-}
+@media (max-width: 520px) { .row-actions { gap: 12px; } }
 .add-sub { color: var(--muted); }
 .add-sub:hover { color: var(--fill); }
 
@@ -252,11 +248,6 @@ nav { display: flex; align-items: center; }
 .sub-input.persistent:hover { border-color: var(--line); }
 .sub-input.persistent:focus-within { border-color: var(--fill); background: var(--bg); }
 .sub-input.persistent:focus-within .sub-plus { color: var(--fill); }
-
-/* Оценка в строке действий: подпись и компактный ряд 1–5 */
-.row-sp { display: inline-flex; align-items: center; gap: 6px; }
-.row-sp .segmented { border-radius: 6px; }
-.row-sp .segmented button { min-width: 0; padding: 1px 6px; font-size: 11px; }
 
 /* «✕ удалить»: мягкий красный, ярче при наведении */
 .row-delete { color: var(--soft-red); }
@@ -311,6 +302,26 @@ body.hide-done .done.fading { display: block; overflow: hidden; }
   background: none; border: 0; border-bottom: 1px solid var(--line); outline: none;
 }
 .editor-title:focus { border-bottom-color: var(--fill); }
+/* Меню задачи по правому клику */
+.task-menu {
+  position: fixed; z-index: 90; min-width: 280px; max-width: calc(100vw - 16px); padding: 12px 14px;
+  display: grid; gap: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 12px;
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.4); font-size: 14px;
+}
+.task-menu[hidden] { display: none; }
+.task-menu-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 360px; }
+.task-menu-row { display: grid; grid-template-columns: 82px 1fr; align-items: center; gap: 10px; }
+.task-menu-row > * { justify-self: start; }
+.task-menu-label { color: var(--muted); font-size: 13px; }
+.task-menu .segmented button { min-width: 0; padding: 2px 9px; }
+.task-menu-due { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.chip-btn {
+  border: 1px solid var(--line); border-radius: 999px; background: none; padding: 2px 9px;
+  cursor: pointer; font-size: 12px; color: var(--text);
+}
+.chip-btn:hover { border-color: var(--fill); }
+.chip-btn.on { background: var(--fill); border-color: var(--fill); color: var(--bg); }
+
 /* Окно подтверждения поверх всего */
 .dialog-backdrop {
   position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; padding: 16px;

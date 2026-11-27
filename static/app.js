@@ -243,18 +243,101 @@ document.addEventListener("pointermove", (event) => {
   document.querySelectorAll(".row.actions-pinned").forEach((r) => r.classList.remove("actions-pinned"));
 });
 
-// Оценка прямо в строке (у открытых листьев): ряд 1–5, появляется при наведении, выбор сохраняется сразу
-function renderRowPoints(task) {
-  const cell = el("span", "row-sp");
-  if (task.children.length || task.status === "done") return cell;
-  cell.append(el("span", "row-sp-label", "оценка"));
-  const picker = createSegmented(el("span"), SCALE.map((p) => ({ value: p, label: String(p) })), (value) => {
-    act(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { story_points: value } }));
-  });
-  picker.set(task.story_points);
-  cell.append(picker.element);
-  return cell;
+// Меню задачи по правому клику: оценка (у листьев), приоритет, срок. Изменения сохраняются сразу,
+// меню остаётся открытым и обновляется; Esc, клик мимо или прокрутка — закрыть
+const taskMenu = el("div", "task-menu");
+taskMenu.hidden = true;
+document.body.append(taskMenu);
+let taskMenuId = null;
+
+function closeTaskMenu() {
+  taskMenu.hidden = true;
+  taskMenuId = null;
 }
+
+async function patchFromMenu(fields) {
+  const id = taskMenuId;
+  await act(() => api(`/tasks/${id}`, { method: "PATCH", body: fields }));
+  if (taskMenuId === id) renderTaskMenu();
+}
+
+function renderTaskMenu() {
+  const found = findTask(currentTrees, taskMenuId);
+  if (!found) return closeTaskMenu();
+  const task = found.task;
+  const rows = [el("div", "task-menu-title", task.title)];
+  const line = (label, ...content) => {
+    const row = el("div", "task-menu-row");
+    row.append(el("span", "task-menu-label", label), ...content);
+    rows.push(row);
+  };
+
+  if (!task.children.length) {
+    const picker = createSegmented(el("span"), SCALE.map((p) => ({ value: p, label: String(p) })),
+      (value) => patchFromMenu({ story_points: value }));
+    picker.set(task.story_points);
+    line("Оценка", picker.element);
+  }
+
+  const prio = el("input", "switch");
+  prio.type = "checkbox";
+  prio.checked = Boolean(task.priority);
+  prio.addEventListener("change", () => patchFromMenu({ priority: prio.checked }));
+  line("Приоритет", prio);
+
+  const shift = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return isoDate(d); };
+  const dueBox = el("div", "task-menu-due");
+  for (const [label, days] of [["сегодня", 0], ["завтра", 1], ["+неделя", 7]]) {
+    const b = el("button", shift(days) === task.due_date ? "chip-btn on" : "chip-btn", label);
+    b.addEventListener("click", () => patchFromMenu({ due_date: shift(days) }));
+    dueBox.append(b);
+  }
+  const date = el("input", "due-input");
+  date.type = "date";
+  date.value = task.due_date ?? "";
+  date.addEventListener("change", () => patchFromMenu({ due_date: date.value || null }));
+  // Без срока поле даты прячется за кнопкой «дата…» (пустое поле Safari рисует сегодняшним числом)
+  if (task.due_date) dueBox.append(date);
+  else {
+    const pick = el("button", "chip-btn", "дата…");
+    pick.addEventListener("click", () => {
+      pick.replaceWith(date);
+      date.focus();
+      try { date.showPicker(); } catch {}
+    });
+    dueBox.append(pick);
+  }
+  if (task.due_date) {
+    const clear = el("button", "due-clear", "✕");
+    clear.title = "Убрать срок";
+    clear.addEventListener("click", () => patchFromMenu({ due_date: null }));
+    dueBox.append(clear);
+  }
+  line("Срок", dueBox);
+  taskMenu.replaceChildren(...rows);
+}
+
+function openTaskMenu(taskId, x, y) {
+  taskMenuId = taskId;
+  renderTaskMenu();
+  taskMenu.hidden = false;
+  // Прижать к курсору, не вылезая за край окна
+  const { width, height } = taskMenu.getBoundingClientRect();
+  taskMenu.style.left = `${Math.max(8, Math.min(x, innerWidth - width - 8))}px`;
+  taskMenu.style.top = `${Math.max(8, Math.min(y, innerHeight - height - 8))}px`;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (!taskMenu.hidden && !taskMenu.contains(event.target)) closeTaskMenu();
+}, true);
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !taskMenu.hidden) {
+    closeTaskMenu();
+    event.stopImmediatePropagation();
+  }
+}, true);
+window.addEventListener("resize", closeTaskMenu);
+document.addEventListener("scroll", closeTaskMenu, true);
 
 // Кнопка «✕»: удалить задачу (с подтверждением), видна при наведении на строку
 function renderDelete(task) {
@@ -357,7 +440,11 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
     bar.classList.add("bar-off");
   }
   const title = el("span", "title", task.title);
-  title.addEventListener("click", () => openEditor(task));
+  title.addEventListener("click", () => {
+    // после долгого нажатия (открылось меню) редактор не открываем
+    if (title.dataset.menuOpened) { delete title.dataset.menuOpened; return; }
+    openEditor(task);
+  });
   const titleCell = el("span", "title-cell");
   titleCell.append(title);
   if (depth === 0) titleCell.append(renderPointsBadge(task));
@@ -387,13 +474,32 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
   if (checklist) percent.classList.add("pct-checklist");
   else if (task.children.length === 0) percent.classList.add("pct-off");
-  // Действия — отдельной строкой под названием: подзадача, оценка, удалить.
+  // Действия — отдельной строкой под названием: подзадача и удалить.
   // После клика по ним строка остаётся раскрытой и после перерисовки списка, пока мышь не уйдёт с задачи
   const actions = el("div", "row-actions");
   actions.addEventListener("pointerdown", () => { pinnedActionsId = task.id; });
   if (task.id === pinnedActionsId) row.classList.add("actions-pinned");
-  actions.append(renderAddSub(task), renderRowPoints(task), renderDelete(task));
+  actions.append(renderAddSub(task), renderDelete(task));
   row.append(renderArrow(task, node), renderCheck(task), titleCell, bar, percent, actions);
+  // Правый клик (на телефоне — долгое нажатие на название) — меню: оценка, приоритет, срок
+  row.addEventListener("contextmenu", (event) => {
+    if (event.target.closest(".repeat-pill, input")) return;
+    event.preventDefault();
+    openTaskMenu(task.id, event.clientX, event.clientY);
+  });
+  let menuTimer = null;
+  title.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch") return;
+    menuTimer = setTimeout(() => {
+      menuTimer = null;
+      title.dataset.menuOpened = "1";
+      openTaskMenu(task.id, event.clientX, event.clientY);
+    }, 550);
+  });
+  const cancelMenuPress = () => clearTimeout(menuTimer);
+  title.addEventListener("pointerup", cancelMenuPress);
+  title.addEventListener("pointercancel", cancelMenuPress);
+  title.addEventListener("pointermove", cancelMenuPress);
   node.append(row);
 
   const children = el("div", "children");
