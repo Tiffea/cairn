@@ -63,8 +63,12 @@ function renderColumn(column) {
   const head = el("div", "col-head");
   head.append(el("span", "col-title", column.title));
   if (column.is_done) head.append(el("span", "col-done-mark", "✓"));
+  // Метка роли — только если название колонки само её не называет («Тема», «Подзадачи»)
   const roleNames = { topic: "темы", children: "подзадачи тем" };
-  if (column.role) head.append(el("span", "col-role", roleNames[column.role]));
+  const ownName = { topic: "тема", children: "подзадачи" };
+  if (column.role && column.title.trim().toLowerCase() !== ownName[column.role]) {
+    head.append(el("span", "col-role", roleNames[column.role]));
+  }
   const count = el("span", full ? "col-count full" : "col-count",
     column.wip_limit ? `${column.count}/${column.wip_limit}` : String(column.count));
   count.title = column.wip_limit ? "Задач / лимит" : "Задач";

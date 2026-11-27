@@ -45,6 +45,7 @@ def init_db():
     migrate_scale(db, current_app.config["DATABASE"])
     migrate_default_points(db)
     migrate_topic_column(db)
+    migrate_children_column(db)
 
 
 # Дописать в старую базу колонки, которых в ней ещё нет
@@ -73,6 +74,15 @@ def migrate_topic_column(db):
     db.execute("UPDATE board_columns SET title = 'Тема', role = 'topic' WHERE title = 'Менее релевантно'")
     db.execute("UPDATE board_columns SET role = 'children' WHERE title = 'Эта неделя'")
     db.execute("PRAGMA user_version = 2")
+    db.commit()
+
+
+# Разово (версия 3): колонка подзадач тем «Эта неделя» → «Подзадачи»
+def migrate_children_column(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 3:
+        return
+    db.execute("UPDATE board_columns SET title = 'Подзадачи' WHERE title = 'Эта неделя' AND role = 'children'")
+    db.execute("PRAGMA user_version = 3")
     db.commit()
 
 

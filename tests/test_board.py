@@ -18,7 +18,7 @@ def test_default_columns(client, insert):
     setup(client, insert)
     columns = client.get("/api/milestones/1/board").json["columns"]
     assert [(c["title"], c["is_done"], c["role"]) for c in columns] == [
-        ("Сегодня", False, None), ("Эта неделя", False, "children"), ("Тема", False, "topic"), ("Готово", True, None)]
+        ("Сегодня", False, None), ("Подзадачи", False, "children"), ("Тема", False, "topic"), ("Готово", True, None)]
 
 
 # Взять на доску: карточка с путём; без срока — 400 need_due; родитель и чужой milestone — 400
@@ -49,8 +49,8 @@ def test_done_column_closes_and_reopens(client, insert):
     cols = setup(client, insert)
     client.post("/api/tasks/3/board", json={"column_id": cols["Готово"]})
     assert client.get("/api/milestones/1/points").json["balance"] == 3
-    board = client.post("/api/tasks/3/board", json={"column_id": cols["Эта неделя"]}).json
-    assert card_titles(board)["Эта неделя"] == ["a"]
+    board = client.post("/api/tasks/3/board", json={"column_id": cols["Подзадачи"]}).json
+    assert card_titles(board)["Подзадачи"] == ["a"]
     assert client.get("/api/milestones/1/points").json["balance"] == 0
     assert client.get("/api/tasks/3/tree").json["status"] == "open"
 
@@ -58,7 +58,7 @@ def test_done_column_closes_and_reopens(client, insert):
 # Закрыл в списке — карточка уехала в «Готово»; открыл снова — вернулась в первую рабочую колонку
 def test_close_and_reopen_sync(client, insert):
     cols = setup(client, insert)
-    client.post("/api/tasks/3/board", json={"column_id": cols["Эта неделя"]})
+    client.post("/api/tasks/3/board", json={"column_id": cols["Подзадачи"]})
     client.post("/api/tasks/3/close")
     assert card_titles(client.get("/api/milestones/1/board").json)["Готово"] == ["a"]
     client.post("/api/tasks/3/reopen")
@@ -103,13 +103,13 @@ def test_leaves_board(client, insert):
     assert client.get("/api/tasks/11/tree").json["board_column_id"] is None
 
 
-# Тема: задача с подзадачами встаёт в «Тему», подзадачи — в «Эту неделю» (без срока получают срок темы)
+# Тема: задача с подзадачами встаёт в «Тему», подзадачи — в «Подзадачи» (без срока получают срок темы)
 def test_topic_with_children(client, insert):
     cols = setup(client, insert)
     client.patch("/api/tasks/2", json={"due_date": "2026-12-10"})
     board = client.post("/api/tasks/2/board", json={"column_id": cols["Сегодня"]}).json
     assert card_titles(board)["Тема"] == ["Проект"]
-    assert card_titles(board)["Эта неделя"] == ["a", "b"]
+    assert card_titles(board)["Подзадачи"] == ["a", "b"]
     topic = board["columns"][2]["tasks"][0]
     assert (topic["children"], topic["children_done"]) == (2, 0)
     assert client.get("/api/tasks/4/tree").json["due_date"] == "2026-12-10"
@@ -123,7 +123,7 @@ def test_topic_rules(client, insert):
     client.patch("/api/tasks/2", json={"due_date": "2026-12-10"})
     assert client.post("/api/tasks/2/board", json={"column_id": cols["Тема"]}).status_code == 400
     client.delete("/api/tasks/5")
-    client.patch(f"/api/columns/{cols['Эта неделя']}", json={"wip_limit": 1})
+    client.patch(f"/api/columns/{cols['Подзадачи']}", json={"wip_limit": 1})
     assert client.post("/api/tasks/2/board", json={"column_id": cols["Тема"]}).status_code == 409
     client.patch(f"/api/columns/{cols['Тема']}", json={"role": None})
     resp = client.post("/api/tasks/2/board", json={"column_id": cols["Тема"]})
@@ -157,17 +157,17 @@ def test_topic_to_done(client, insert):
     assert client.get("/api/milestones/1/points").json["balance"] == 5
 
 
-# Новая подзадача у задачи на доске: задача — в «Тему», подзадача — в «Эту неделю» со сроком темы
+# Новая подзадача у задачи на доске: задача — в «Тему», подзадача — в «Подзадачи» со сроком темы
 def test_new_child_goes_to_week(client, insert):
     cols = setup(client, insert)
     client.post("/api/tasks/3/board", json={"column_id": cols["Сегодня"]})
     child = client.post("/api/tasks", json={"title": "шаг", "parent_id": 3}).json
     board = client.get("/api/milestones/1/board").json
     assert card_titles(board)["Тема"] == ["a"]
-    assert card_titles(board)["Эта неделя"] == ["шаг"]
+    assert card_titles(board)["Подзадачи"] == ["шаг"]
     assert client.get(f"/api/tasks/{child['id']}/tree").json["due_date"] == "2026-12-01"
     client.post("/api/tasks/4/move", json={"parent_id": 3})
-    assert card_titles(client.get("/api/milestones/1/board").json)["Эта неделя"] == ["шаг", "b"]
+    assert card_titles(client.get("/api/milestones/1/board").json)["Подзадачи"] == ["шаг", "b"]
 
 
 # Убрать тему с доски — уходят и её подзадачи, статусы не меняются

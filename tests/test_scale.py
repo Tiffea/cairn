@@ -59,7 +59,7 @@ def test_migrate_default_points(tmp_path):
     assert app
 
 
-# Разовая миграция v2: «Менее релевантно» → «Тема» (topic), «Эта неделя» — children
+# Разовые миграции v2–v3: «Менее релевантно» → «Тема» (topic), «Эта неделя» → «Подзадачи» (children)
 def test_migrate_topic_column(tmp_path):
     path = tmp_path / "db.db"
     client = create_app(path).test_client()
@@ -72,4 +72,4 @@ def test_migrate_topic_column(tmp_path):
     db.commit()
     create_app(path)
     assert db.execute("SELECT title, role FROM board_columns ORDER BY position").fetchall() == [
-        ("Сегодня", None), ("Эта неделя", "children"), ("Тема", "topic")]
+        ("Сегодня", None), ("Подзадачи", "children"), ("Тема", "topic")]
