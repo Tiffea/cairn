@@ -212,7 +212,7 @@ nav { display: flex; align-items: center; }
 .fill { height: 100%; background: var(--fill); }
 .percent { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* Строка действий под названием: раскрывается, если задержать мышь на задаче 2,5 с;
+/* Строка действий под названием: раскрывается, если задержать мышь на задаче 2 с;
    на телефоне видна всегда */
 .row { row-gap: 0; }
 .row-actions {
@@ -222,10 +222,10 @@ nav { display: flex; align-items: center; }
   /* Уходит медленно: ждёт 0,3 с и сворачивается за 0,4 с */
   transition: max-height 0.4s ease 0.3s, opacity 0.35s ease 0.3s, margin 0.4s ease 0.3s;
 }
-/* Появляется, только если мышь задержалась на задаче 2,5 с, — за 0,15 с */
+/* Появляется, только если мышь задержалась на задаче 2 с, — за 0,15 с */
 .row:hover .row-actions {
   max-height: 28px; opacity: 1; margin-top: 4px;
-  transition: max-height 0.15s ease 2.5s, opacity 0.15s ease 2.5s, margin 0.15s ease 2.5s;
+  transition: max-height 0.15s ease 2s, opacity 0.15s ease 2s, margin 0.15s ease 2s;
 }
 /* С клавиатуры (Tab на кнопку) — сразу */
 .row-actions:focus-within { max-height: 28px; opacity: 1; margin-top: 4px; transition: none; }
