@@ -483,18 +483,31 @@ body.dragging-card { cursor: grabbing; user-select: none; }
   border: 0; background: none; padding: 2px 4px; cursor: pointer; color: var(--fill); font-weight: 600; white-space: nowrap;
 }
 
-/* Фильтр над списком и доской: группы плашек в одну строку (на узком экране переносятся) */
-.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-bottom: 14px; font-size: 13px; }
-.filter-group { display: flex; align-items: center; gap: 4px; }
+/* Фильтр: одна строка — поле текста, «Фильтр ▾», включённые условия плашками с ✕ */
+.filter-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; font-size: 13px; }
+.filter-btn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 12px; border: 1px solid var(--line);
+  border-radius: 999px; background: none; color: var(--muted); cursor: pointer; font-size: 13px;
+}
+.filter-btn:hover { color: var(--text); border-color: var(--fill); }
+.filter-btn.on { color: var(--text); border-color: color-mix(in srgb, var(--fill) 60%, transparent); }
+.filter-caret { font-size: 10px; }
 .filter-text {
-  display: flex; align-items: center; gap: 6px; padding: 2px 10px; width: min(240px, 100%);
+  display: flex; align-items: center; gap: 6px; padding: 2px 12px; width: min(280px, 100%);
   border: 1px solid var(--line); border-radius: 999px; background: var(--bg);
 }
 .filter-text:focus-within { border-color: var(--fill); }
 .filter-icon { color: var(--muted); }
-.filter-text input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 3px 0; font-size: 13px; }
-.filter-label { color: var(--muted); font-size: 12px; margin-right: 2px; }
-.filter-reset { border: 0; background: none; padding: 2px 4px; cursor: pointer; color: var(--muted); font-size: 12px; text-decoration: underline; }
+.filter-text input { flex: 1; min-width: 0; border: 0; background: none; outline: none; padding: 4px 0; font-size: 13px; }
+.filter-chip {
+  display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px; border-radius: 999px; cursor: pointer;
+  border: 1px solid color-mix(in srgb, var(--fill) 45%, transparent); background: color-mix(in srgb, var(--fill) 12%, transparent);
+  color: var(--text); font-size: 12px;
+}
+.filter-chip-x { color: var(--muted); font-size: 10px; }
+.filter-chip:hover .filter-chip-x { color: var(--text); }
+.filter-panel { min-width: 360px; }
+.filter-reset { justify-self: start; border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); font-size: 12px; text-decoration: underline; }
 .filter-reset:hover { color: var(--text); }
 .filter-hidden { display: none !important; }
 .filter-path:not(.level-0) > .row { opacity: 0.5; }

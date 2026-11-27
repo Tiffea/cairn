@@ -37,42 +37,99 @@ function filterMatches(task) {
   return true;
 }
 
-// --- Строка фильтра: плашки ---
+// --- Строка фильтра: поле текста · «Фильтр ▾» (панель с условиями) · включённые условия плашками с ✕ ---
 const FILTER_DUE = [["overdue", "просрочено"], ["today", "сегодня"], ["week", "неделя"], ["none", "без срока"]];
 
-function renderFilterBar(container, onBoard) {
-  const chip = (label, on, toggle, title = "") => {
+function changeFilter(update) {
+  update(taskFilter);
+  saveFilter();
+  refreshFilter();
+}
+
+// Включённые условия — короткими плашками; ✕ снимает одно
+function activeChips(onBoard) {
+  const f = taskFilter;
+  const items = [];
+  if (f.priority) items.push(["⚑ приоритет", (x) => { x.priority = false; }]);
+  if (f.due) items.push([`срок: ${FILTER_DUE.find(([v]) => v === f.due)[1]}`, (x) => { x.due = null; }]);
+  if (f.points !== null) items.push([`оценка ${f.points}`, (x) => { x.points = null; }]);
+  if (f.repeat) items.push(["×N", (x) => { x.repeat = false; }]);
+  if (f.board && !onBoard) items.push(["в канбане", (x) => { x.board = false; }]);
+  return items.map(([label, off]) => {
+    const chip = el("button", "filter-chip");
+    chip.append(el("span", "", label), el("span", "filter-chip-x", "✕"));
+    chip.title = "Снять";
+    chip.addEventListener("click", () => changeFilter(off));
+    return chip;
+  });
+}
+
+// Панель условий: строки «подпись — выбор», как меню задачи
+const filterPanel = el("div", "task-menu filter-panel");
+filterPanel.hidden = true;
+document.body.append(filterPanel);
+let filterPanelOnBoard = false;
+
+function renderFilterPanel() {
+  const f = taskFilter;
+  const rows = [];
+  const line = (label, ...content) => {
+    const row = el("div", "task-menu-row");
+    const box = el("div", "task-menu-due");
+    box.append(...content);
+    row.append(el("span", "task-menu-label", label), box);
+    rows.push(row);
+  };
+  const chip = (label, on, update) => {
     const b = el("button", on ? "chip-btn on" : "chip-btn", label);
-    if (title) b.title = title;
-    b.addEventListener("click", () => { toggle(); saveFilter(); refreshFilter(); });
+    b.addEventListener("click", () => changeFilter(update));
     return b;
   };
-  const group = (label, ...items) => {
-    const g = el("div", "filter-group");
-    if (label) g.append(el("span", "filter-label", label));
-    g.append(...items);
-    return g;
-  };
-  const f = taskFilter;
-  const parts = [
-    group("", chip("⚑ приоритет", f.priority, () => { f.priority = !f.priority; })),
-    group("Сроки", ...FILTER_DUE.map(([value, label]) =>
-      chip(label, f.due === value, () => { f.due = f.due === value ? null : value; }))),
-    group("Оценка", ...[1, 2, 3, 4, 5].map((p) =>
-      chip(String(p), f.points === p, () => { f.points = f.points === p ? null : p; }))),
-    group("", chip("×N", f.repeat, () => { f.repeat = !f.repeat; }, "Мультизадачи")),
-  ];
-  if (!onBoard) parts.push(group("", chip("в канбане", f.board, () => { f.board = !f.board; })));
+  line("Приоритет", chip("⚑ только с приоритетом", f.priority, (x) => { x.priority = !x.priority; }));
+  line("Срок", ...FILTER_DUE.map(([value, label]) => chip(label, f.due === value, (x) => { x.due = x.due === value ? null : value; })));
+  line("Оценка", ...[1, 2, 3, 4, 5].map((p) => chip(String(p), f.points === p, (x) => { x.points = x.points === p ? null : p; })));
+  const kinds = [chip("×N мультизадачи", f.repeat, (x) => { x.repeat = !x.repeat; })];
+  if (!filterPanelOnBoard) kinds.push(chip("в канбане", f.board, (x) => { x.board = !x.board; }));
+  line("Ещё", ...kinds);
   if (filterActive()) {
-    const reset = el("button", "filter-reset", "сбросить");
+    const reset = el("button", "filter-reset", "сбросить всё");
     reset.addEventListener("click", () => { taskFilter = { ...FILTER_DEFAULT }; saveFilter(); refreshFilter(); });
-    parts.push(reset);
+    rows.push(reset);
   }
+  filterPanel.replaceChildren(...rows);
+}
+
+function openFilterPanel(button, onBoard) {
+  filterPanelOnBoard = onBoard;
+  renderFilterPanel();
+  filterPanel.hidden = false;
+  const box = button.getBoundingClientRect();
+  const { width } = filterPanel.getBoundingClientRect();
+  filterPanel.style.left = `${Math.max(8, Math.min(box.left, innerWidth - width - 8))}px`;
+  filterPanel.style.top = `${box.bottom + 6}px`;
+}
+
+document.addEventListener("pointerdown", (event) => {
+  if (!filterPanel.hidden && !filterPanel.contains(event.target) && !event.target.closest(".filter-btn")) filterPanel.hidden = true;
+}, true);
+window.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && !filterPanel.hidden) { filterPanel.hidden = true; event.stopImmediatePropagation(); }
+}, true);
+
+function renderFilterBar(container, onBoard) {
+  const count = activeChips(onBoard).length;
+  const button = el("button", count ? "filter-btn on" : "filter-btn", count ? `Фильтр · ${count}` : "Фильтр");
+  button.append(el("span", "filter-caret", "▾"));
+  button.addEventListener("click", () => {
+    if (!filterPanel.hidden) { filterPanel.hidden = true; return; }
+    openFilterPanel(button, onBoard);
+  });
   // Поле текста остаётся тем же элементом (иначе при вводе пропадал бы курсор), остальное — заново
   const text = textInput(container);
   if (container.firstChild !== text) container.prepend(text);
   while (text.nextSibling) text.nextSibling.remove();
-  container.append(...parts);
+  container.append(button, ...activeChips(onBoard));
+  if (!filterPanel.hidden && filterPanelOnBoard === onBoard) renderFilterPanel();
 }
 
 // Поле текста: одно на строку фильтра, не пересоздаётся (иначе пропадал бы курсор при вводе)
