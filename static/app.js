@@ -195,7 +195,14 @@ function renderArrow(task, node) {
 function renderCheck(task) {
   const check = el("button", "check");
   check.title = task.status === "done" ? "Открыть снова" : "Закрыть";
-  check.addEventListener("click", () => toggleDone(task));
+  check.addEventListener("click", async () => {
+    if (task.status === "done") return toggleDone(task);
+    // Закрытие: пока список перерисовывается, задача держится видимой, потом растворяется
+    fadingTaskId = task.id;
+    await toggleDone(task);
+    if (findTask(currentTrees, task.id)?.task.status === "done") fadeOutTask(task.id, false);
+    else fadingTaskId = null;
+  });
   return check;
 }
 
@@ -555,9 +562,9 @@ function toggleDone(task) {
 let fadingTaskId = null;
 const FADE_MS = 1500;
 
-async function fadeOutTask(taskId) {
+async function fadeOutTask(taskId, reload = true) {
   fadingTaskId = taskId;
-  await loadTree();
+  if (reload) await loadTree();
   const node = document.querySelector(`#tree .node[data-id="${taskId}"]`);
   if (!node) { fadingTaskId = null; return; }
   const ghost = !document.body.classList.contains("hide-done");
