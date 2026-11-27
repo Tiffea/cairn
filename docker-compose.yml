@@ -17,6 +17,9 @@ services:
     depends_on:
       - cairn
     command: ["python", "backup.py", "--loop"]
+    # Проверка здоровья из образа — для веб-сервера; у бэкапа сервера нет
+    healthcheck:
+      disable: true
     environment:
       CAIRN_BACKUP_KEEP: ${CAIRN_BACKUP_KEEP:-14}
       CAIRN_BACKUP_EVERY_HOURS: ${CAIRN_BACKUP_EVERY_HOURS:-24}

@@ -10,3 +10,8 @@ backups
 .env
 decisions.md
 CLAUDE.md
+more.md
+.probe
+files
+*.db.before-*
+.DS_Store

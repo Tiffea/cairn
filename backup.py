@@ -1,6 +1,7 @@
 import argparse
 import os
 import sqlite3
+import tarfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -22,9 +23,15 @@ def backup_once(db, dest_dir, keep):
         src.backup(dst)
     src.close()
     dst.close()
+    # Файлы материалов (папка files рядом с базой) — архивом с той же датой
+    files = db.parent / "files"
+    if files.is_dir() and any(files.iterdir()):
+        with tarfile.open(dest_dir / f"cairn-{stamp}-files.tar.gz", "w:gz") as tar:
+            tar.add(files, arcname="files")
     copies = sorted(dest_dir.glob("cairn-*.db"))
     for old in copies[:-keep]:
         old.unlink()
+        old.with_name(old.name.replace(".db", "-files.tar.gz")).unlink(missing_ok=True)
     print(f"backup: {target.name} (хранится копий: {min(len(copies), keep)})", flush=True)
     return target
 
