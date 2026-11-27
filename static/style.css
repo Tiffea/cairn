@@ -399,16 +399,27 @@ body.compact #view-board { padding-top: 64px; }
 .col-role {
   padding: 0 6px; border: 1px solid var(--line); border-radius: 999px; color: var(--muted); font-size: 11px; white-space: nowrap;
 }
-/* Колонка тем и карточки-темы — отдельный стиль, чтобы большие задачи сразу отличались */
+/* Колонка тем и карточки-темы — свой цвет (синий), чтобы большие задачи сразу отличались от обычных */
 .board-col.topic-col {
-  background: linear-gradient(180deg, color-mix(in srgb, var(--fill) 10%, var(--panel)), var(--panel) 160px);
-  border-color: color-mix(in srgb, var(--fill) 40%, var(--line));
+  width: 300px; padding: 0 10px 10px;
+  background: color-mix(in srgb, var(--deep-blue) 14%, var(--panel));
+  border: 1px solid color-mix(in srgb, var(--deep-blue) 55%, transparent);
 }
-.board-col.topic-col .col-title::before { content: "◆ "; color: var(--fill); }
-.card.topic { padding: 10px 12px; border-left: 3px solid var(--fill); background: color-mix(in srgb, var(--fill) 6%, var(--bg)); }
-.card.topic .card-title { font-weight: 600; font-size: 15px; }
-.card-progress { height: 5px; margin-top: 8px; border-radius: 3px; background: var(--bar); overflow: hidden; }
-.card-progress-fill { height: 100%; background: var(--fill); }
+.board-col.topic-col .col-head {
+  margin: 0 -10px; padding: 10px 12px; border-radius: 11px 11px 0 0;
+  background: color-mix(in srgb, var(--deep-blue) 30%, var(--panel));
+}
+.board-col.topic-col .col-title { font-size: 15px; }
+.board-col.topic-col .col-title::before { content: "◆ "; color: var(--deep-blue); }
+.card.topic {
+  padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--deep-blue) 60%, transparent);
+  border-left: 4px solid var(--deep-blue); background: color-mix(in srgb, var(--deep-blue) 22%, var(--bg));
+}
+.card.topic:hover { border-color: var(--deep-blue); }
+.card.topic .card-title { font-weight: 700; font-size: 16px; }
+.card.topic .card-repeat { color: var(--text); }
+.card-progress { height: 7px; margin-top: 10px; border-radius: 4px; background: color-mix(in srgb, var(--deep-blue) 20%, var(--bar)); overflow: hidden; }
+.card-progress-fill { height: 100%; background: var(--deep-blue); }
 .board-col.done-col { opacity: 0.85; }
 .take-done > span:first-child { text-decoration: line-through; color: var(--muted); }
 .col-count { margin-left: auto; color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
