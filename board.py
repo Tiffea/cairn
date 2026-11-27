@@ -158,7 +158,7 @@ def after_reopen(db, task_id):
 
 
 # Новая подзадача у задачи на доске: задача становится темой (едет в колонку тем, если её там нет),
-# а подзадача — в колонку подзадач тем (без срока получает срок темы). Лимиты здесь не мешают
+# а подзадача — в колонку подзадач тем (срок не наследует). Лимиты здесь не мешают
 def after_new_child(db, parent_id, child_id):
     parent = db.execute("SELECT t.*, c.milestone_id, c.is_done, c.role FROM tasks t "
                         "JOIN board_columns c ON c.id = t.board_column_id WHERE t.id = ?", (parent_id,)).fetchone()
@@ -173,8 +173,6 @@ def after_new_child(db, parent_id, child_id):
         return
     if topic and parent["role"] != "topic" and not parent["is_done"]:
         place(db, parent_id, topic["id"])
-    if not child["due_date"] and parent["due_date"]:
-        db.execute("UPDATE tasks SET due_date = ? WHERE id = ?", (parent["due_date"], child_id))
     if child["status"] == "open":
         place(db, child_id, kids["id"])
 
@@ -278,7 +276,7 @@ def delete_column(column_id):
 
 # Поставить задачу на доску или переставить. Брать можно задачу без внуков и со сроком.
 # Задача с подзадачами, которой ещё нет на доске, встаёт в колонку тем, а её подзадачи — в колонку
-# подзадач (без срока получают срок темы). В колонку «выполненные» — ветка закрывается (баллы);
+# подзадач (срок им не ставится — он только у самой темы). В колонку «выполненные» — ветка закрывается (баллы);
 # из неё в рабочую — открывается снова
 @bp.post("/tasks/<int:task_id>/board")
 def put_on_board(task_id):
@@ -325,8 +323,6 @@ def put_on_board(task_id):
             for kid in children:
                 if kid["board_column_id"] is not None:
                     continue
-                if not kid["due_date"]:
-                    db.execute("UPDATE tasks SET due_date = ? WHERE id = ?", (task["due_date"], kid["id"]))
                 if kid["status"] == "open":
                     place(db, kid["id"], kids_column["id"])
                 elif done:

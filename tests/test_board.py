@@ -103,7 +103,7 @@ def test_leaves_board(client, insert):
     assert client.get("/api/tasks/11/tree").json["board_column_id"] is None
 
 
-# Тема: задача с подзадачами встаёт в «Тему», подзадачи — в «Подзадачи» (без срока получают срок темы)
+# Тема: задача с подзадачами встаёт в «Тему», подзадачи — в «Подзадачи» (срок темы им не передаётся)
 def test_topic_with_children(client, insert):
     cols = setup(client, insert)
     client.patch("/api/tasks/2", json={"due_date": "2026-12-10"})
@@ -112,7 +112,7 @@ def test_topic_with_children(client, insert):
     assert card_titles(board)["Подзадачи"] == ["a", "b"]
     topic = board["columns"][2]["tasks"][0]
     assert (topic["children"], topic["children_done"]) == (2, 0)
-    assert client.get("/api/tasks/4/tree").json["due_date"] == "2026-12-10"
+    assert client.get("/api/tasks/4/tree").json["due_date"] is None  # срок темы подзадачам не передаётся
     assert client.get("/api/tasks/3/tree").json["due_date"] == "2026-12-01"
 
 
@@ -165,7 +165,7 @@ def test_new_child_goes_to_week(client, insert):
     board = client.get("/api/milestones/1/board").json
     assert card_titles(board)["Тема"] == ["a"]
     assert card_titles(board)["Подзадачи"] == ["шаг"]
-    assert client.get(f"/api/tasks/{child['id']}/tree").json["due_date"] == "2026-12-01"
+    assert client.get(f"/api/tasks/{child['id']}/tree").json["due_date"] is None
     client.post("/api/tasks/4/move", json={"parent_id": 3})
     assert card_titles(client.get("/api/milestones/1/board").json)["Подзадачи"] == ["шаг", "b"]
 
