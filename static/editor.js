@@ -202,7 +202,11 @@ doneBtn.addEventListener("click", async () => {
   if (!found) return;
   editorTask = found.task;
   // Закрыл задачу — редактор закрывается, возвращаемся к прежнему виду; открыл снова — остаёмся
-  if (editorTask.status === "done") return closeEditor();
+  if (editorTask.status === "done") {
+    const id = editorTask.id;
+    await closeEditor();
+    return fadeOutTask(id);
+  }
   renderDone();
   setStatus("Открыта снова");
 });

@@ -274,6 +274,8 @@ nav { display: flex; align-items: center; }
 .done > .row { opacity: 0.35; }
 .done > .row .title { text-decoration: line-through; }
 body.hide-done .done { display: none; }
+/* Только что закрытая задача видна, пока растворяется */
+body.hide-done .done.fading { display: block; overflow: hidden; }
 
 /* Меню действий */
 .menu {

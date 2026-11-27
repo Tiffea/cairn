@@ -329,6 +329,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   node.style.setProperty("--color", look.color);
   node.dataset.id = task.id;
   if (task.status === "done") node.classList.add("done");
+  if (task.id === fadingTaskId) node.classList.add("fading");
   if (collapsed.has(task.id)) node.classList.add("collapsed");
 
   const row = el("div", "row");
@@ -547,6 +548,30 @@ function toggleDone(task) {
       }
     }
   });
+}
+
+// Плавный уход только что закрытой задачи (1,5 с): если закрытые скрыты — растворяется и схлопывается,
+// если видны — бледнеет до «призрака». Пока идёт анимация, узел держится видимым классом .fading
+let fadingTaskId = null;
+const FADE_MS = 1500;
+
+async function fadeOutTask(taskId) {
+  fadingTaskId = taskId;
+  await loadTree();
+  const node = document.querySelector(`#tree .node[data-id="${taskId}"]`);
+  if (!node) { fadingTaskId = null; return; }
+  const ghost = !document.body.classList.contains("hide-done");
+  const rows = [...node.querySelectorAll(".row")];
+  await Promise.all(rows.map((row) => row.animate(
+    [{ opacity: 1 }, { opacity: ghost ? 0.35 : 0 }], { duration: FADE_MS, easing: "ease-in" }).finished));
+  if (!ghost) {
+    rows.forEach((row) => { row.style.opacity = 0; });
+    await node.animate([{ height: `${node.offsetHeight}px` }, { height: "0px" }],
+      { duration: 250, easing: "ease-out" }).finished;
+  }
+  fadingTaskId = null;
+  rows.forEach((row) => { row.style.opacity = ""; });
+  node.classList.remove("fading");
 }
 
 // Удалить ветку после подтверждения с числом задач
