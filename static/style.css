@@ -590,6 +590,23 @@ body.compact #view-materials { padding-top: 64px; }
 .btn-primary { background: var(--fill); border-color: var(--fill); color: var(--bg); }
 @keyframes dialog-in { from { opacity: 0; } }
 
+/* Связанные задачи внизу редактора */
+.related { margin-top: 20px; display: grid; gap: 4px; }
+.related:empty { display: none; }
+.related-heading { font-size: 12px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--muted); margin-bottom: 4px; }
+.related-label { color: var(--muted); font-size: 12px; margin-top: 6px; }
+.related-item {
+  display: flex; align-items: center; gap: 10px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px;
+  background: none; cursor: pointer; text-align: left; font-size: 14px; color: var(--text);
+}
+.related-item:hover { border-color: var(--fill); background: var(--panel); }
+.related-item.down { margin-left: 18px; }
+.related-dot { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--node); flex: none; }
+.related-item.done .related-dot { background: var(--done); border-color: var(--done); }
+.related-item.done .related-title { text-decoration: line-through; color: var(--muted); }
+.related-title { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.related-meta { color: var(--muted); font-size: 12px; }
+
 /* Свойства задачи в редакторе: две колонки — подпись и значение */
 .props {
   display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px 14px;

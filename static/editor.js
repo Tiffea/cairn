@@ -117,6 +117,7 @@ async function openEditor(task) {
   document.getElementById("editor-ap").title = task.children.length ? "У родителя вес считается по детям" : "";
   renderLocation();
   renderDone();
+  renderRelated();
   closeMovePop();
   setStatus("");
   editorEl.hidden = false;
@@ -247,6 +248,34 @@ document.addEventListener("keydown", (event) => {
   if (!movePopEl.hidden) closeMovePop(); else closeEditor();
 });
 
+// Связанные задачи внизу: «Выше» — родитель, «Ниже» — подзадачи; клик открывает её в редакторе
+const relatedEl = document.getElementById("editor-related");
+
+function renderRelated() {
+  const found = findTask(currentTrees, editorTask.id);
+  if (!found) return relatedEl.replaceChildren();
+  const path = findPath(currentTrees, editorTask.id) || [];
+  const parent = path.length > 1 ? path[path.length - 2] : null;
+  const item = (task, depthClass) => {
+    const row = el("button", `related-item ${depthClass}${task.status === "done" ? " done" : ""}`);
+    row.append(el("span", "related-dot"), el("span", "related-title", task.title));
+    if (task.due_date) row.append(renderDue(task));
+    if (task.children.length) row.append(el("span", "related-meta", formatPercent(task.percent)));
+    row.addEventListener("click", async () => {
+      await flushSave();
+      openEditor(findTask(currentTrees, task.id).task);
+    });
+    return row;
+  };
+  const parts = [];
+  if (parent) parts.push(el("div", "related-label", "Выше"), item(parent, "up"));
+  if (found.task.children.length) {
+    parts.push(el("div", "related-label", `Ниже · ${found.task.children.length}`),
+               ...found.task.children.map((child) => item(child, "down")));
+  }
+  relatedEl.replaceChildren(...(parts.length ? [el("div", "related-heading", "Связанные"), ...parts] : []));
+}
+
 // «Где»: путь к задаче; клик — поиск нового родителя, выбор — перенос со всей веткой
 const moveBtn = document.getElementById("editor-move");
 const movePopEl = document.getElementById("move-pop");
@@ -286,6 +315,7 @@ async function moveTo(parentId) {
     await loadTree();
     editorTask = findTask(currentTrees, editorTask.id).task;
     renderLocation();
+    renderRelated();
     setStatus("Перенесено");
   } catch (err) {
     setStatus(`Ошибка: ${err.message}`);
