@@ -127,6 +127,7 @@ body:not([data-view="list"]) #view-list,
 body:not([data-view="graph"]) #view-graph,
 body:not([data-view="board"]) #view-board,
 body:not([data-view="settings"]) #view-settings,
+body:not([data-view="materials"]) #view-materials,
 body[data-view="list"] .for-graph,
 body:not([data-view="list"]) .for-list { display: none; }
 
@@ -526,6 +527,51 @@ body.filtering .sub-input.persistent { display: none; }
 .settings-name { font-weight: 600; }
 .settings-text { color: var(--muted); font-size: 13px; margin-top: 4px; }
 @media (max-width: 520px) { .settings-row { flex-direction: column; align-items: flex-start; } }
+
+/* Материалы: дерево как список задач; миниатюры картинок прямо в строке */
+#view-materials { flex: 1; min-width: 0; padding: 36px 20px 40px; max-width: 900px; width: 100%; margin: 0 auto;
+  display: flex; flex-direction: column; gap: 14px; }
+body.compact #view-materials { padding-top: 64px; }
+.materials-search { width: min(420px, 100%); }
+.mat-root { min-height: 120px; border-radius: 12px; }
+.mat-hint { color: var(--muted); font-size: 14px; }
+.mat-row { display: grid; grid-template-columns: 14px 40px 1fr auto; align-items: center; gap: 10px; padding: 6px 8px;
+  border-radius: 8px; cursor: pointer; }
+.mat-row:hover { background: var(--panel); }
+.mat-arrow { color: var(--muted); font-size: 12px; transition: transform 0.15s; }
+.mat-node.collapsed > .mat-row .mat-arrow { transform: rotate(-90deg); }
+.mat-node.collapsed > .mat-children { display: none; }
+.mat-children { margin-left: 22px; border-left: 1px solid var(--line); padding-left: 10px; }
+.mat-icon { font-size: 18px; text-align: center; }
+.mat-thumb { width: 40px; height: 40px; object-fit: cover; border-radius: 6px; border: 1px solid var(--line); background: var(--panel); }
+.mat-text { min-width: 0; }
+.mat-head { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.mat-title { overflow-wrap: anywhere; }
+.mat-folder > .mat-row .mat-title { font-weight: 600; }
+.mat-link > .mat-row .mat-title { color: var(--fill); }
+.mat-meta { color: var(--muted); font-size: 12px; }
+.mat-tag { color: var(--deep-blue); font-size: 12px; }
+.mat-note { color: var(--muted); font-size: 13px; margin-top: 2px; overflow-wrap: anywhere; }
+.mat-add { display: flex; gap: 14px; padding: 4px 8px 6px 32px; }
+/* В непустых папках строка добавления скрыта — открывается «+» в строке папки */
+.mat-children > .mat-add { display: none; }
+.mat-node.adding > .mat-children > .mat-add, .mat-node.empty > .mat-children > .mat-add { display: flex; }
+.mat-plus { border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; padding: 0 6px;
+  cursor: pointer; opacity: 0; transition: opacity 0.12s; }
+.mat-row:hover .mat-plus, .mat-node.adding > .mat-row .mat-plus { opacity: 1; }
+.mat-plus:hover { color: var(--fill); }
+@media (hover: none) { .mat-plus { opacity: 0.6; } }
+.mat-add-btn { border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); font-size: 13px; }
+.mat-add-btn:hover { color: var(--fill); }
+.mat-add .take-input { max-width: 520px; }
+.drop-here { outline: 2px dashed var(--fill); outline-offset: 2px; background: color-mix(in srgb, var(--fill) 8%, transparent); }
+.mat-menu { min-width: 340px; }
+.mat-field { width: 230px; font: inherit; font-size: 13px; resize: vertical; }
+.mat-delete { color: var(--soft-red); }
+.lightbox { position: fixed; inset: 0; z-index: 130; display: grid; place-items: center; gap: 10px; padding: 24px;
+  background: rgb(0 0 0 / 0.8); cursor: zoom-out; animation: dialog-in 0.12s ease-out; }
+.lightbox img { max-width: 100%; max-height: calc(100vh - 90px); border-radius: 8px; box-shadow: 0 20px 50px rgb(0 0 0 / 0.5); }
+.lightbox-caption { color: #e6e6e6; font-size: 14px; }
 
 /* Окно подтверждения поверх всего */
 .dialog-backdrop {
