@@ -413,6 +413,13 @@ body.dragging-card { cursor: grabbing; user-select: none; }
   .board-col { width: 82vw; }
 }
 
+/* Окно «Выполненные» */
+.done-dialog { width: min(560px, 100%); display: grid; gap: 12px; }
+.done-list { max-height: min(60vh, 520px); }
+.done-item { display: flex; align-items: center; gap: 12px; cursor: default; }
+.done-text { flex: 1; min-width: 0; }
+.done-text > span:first-child { display: block; overflow-wrap: anywhere; }
+
 /* Плашка «закрыта · Вернуть» внизу по центру */
 .undo-toast {
   position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 110;

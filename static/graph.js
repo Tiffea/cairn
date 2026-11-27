@@ -73,17 +73,16 @@ async function ensureNetwork(view) {
   applyEdgeWidth(view);
   applyRepulsion(view);
   view.network.on("click", (params) => onGraphClick(view, params));
-  // Двойной клик — показать ветку отдельно в списке
+  // Двойной клик по узлу — открыть задачу в редакторе
   view.network.on("doubleClick", (params) => {
-    clearTimeout(graphClickTimer);
-    if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
+    const task = params.nodes.length ? view.tasks.get(params.nodes[0]) : null;
+    if (task) openEditor(task);
   });
   // Правый клик по узлу — меню задачи (оценка, приоритет, срок, канбан)
   // (на телефоне — долгое нажатие на узел)
   const nodeMenu = (params) => {
     const id = view.network.getNodeAt(params.pointer.DOM);
     if (id === undefined) return;
-    clearTimeout(graphClickTimer);
     const rect = view.el.getBoundingClientRect();
     openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y);
   };
@@ -406,9 +405,10 @@ function fanPositions(view, ids, parentOf) {
 }
 
 // Пока новые узлы встают на место — скорость всех узлов ограничена: доплывают медленно, без рывка
-function settleSlowly(view) {
+// fast — для разворачивания ветки: узлы разлетаются быстро (предел 8, через 0,5 с снимается)
+function settleSlowly(view, fast = false) {
   clearTimeout(view.settleTimer);
-  let limit = SETTLE_MAX_VELOCITY;
+  let limit = fast ? 8 : SETTLE_MAX_VELOCITY;
   // minVelocity опускаем ниже предела, иначе физика сочтёт граф успокоившимся и заморозит узлы
   view.network.setOptions({ physics: { maxVelocity: limit, minVelocity: 0.02 } });
   // Через SETTLE_MS предел плавно растёт обратно до обычного — без рывка в момент снятия
@@ -418,7 +418,7 @@ function settleSlowly(view) {
     if (limit < 50) view.settleTimer = setTimeout(relax, 150);
     else view.network.setOptions({ physics: { minVelocity: 0.75 } });
   };
-  view.settleTimer = setTimeout(relax, SETTLE_MS);
+  view.settleTimer = setTimeout(relax, fast ? 500 : SETTLE_MS);
 }
 
 // Перерисовать вид сразу; при первом наполнении — вписать в экран
@@ -448,7 +448,7 @@ function groupByDepth(ids, depthOf, deepestFirst) {
 }
 
 // Перерисовать вид волной по уровням: исчезают с самых глубоких, появляются от родителя наружу
-function updateViewAnimated(view, starts) {
+function updateViewAnimated(view, starts, fast = false) {
   if (!view.network) return;
   const run = ++view.animation;
   const oldDepths = view.depths;
@@ -471,7 +471,7 @@ function updateViewAnimated(view, starts) {
   const addLevel = (ids) => () => {
     const fan = fanPositions(view, ids, parentOf);
     view.nodes.add(ids.map((id) => ({ ...byId.get(id), ...(fan.get(id) ?? {}) })));
-    settleSlowly(view);
+    settleSlowly(view, fast);
     view.edges.add(ids.filter((id) => edgeTo.has(id)).map((id) => edgeTo.get(id)));
   };
 
@@ -709,23 +709,19 @@ async function showGraph(id = null) {
   graphView.network.redraw();
 }
 
-// Клик по узлу: обычный — открыть редактор (с паузой 250 мс, чтобы двойной клик успел его отменить),
-// Alt + клик — свернуть/развернуть ветку; по пустому месту — закрыть меню
-let graphClickTimer = null;
+// Клик по узлу: Alt + клик — свернуть/развернуть ветку (обычный клик ничего не делает,
+// открыть — двойным); по пустому месту — закрыть меню
 function onGraphClick(view, params) {
   closeGraphMenu();
-  clearTimeout(graphClickTimer);
   if (!params.nodes.length) return;
   const task = view.tasks.get(params.nodes[0]);
   if (!task) return;
   if (params.event.srcEvent?.altKey) {
     if (!task.children.length) return;
     toggleInSet(graphCollapsed, "graphCollapsed", task.id);
-    updateViewAnimated(view, graphStarts(currentTrees));
+    updateViewAnimated(view, graphStarts(currentTrees), true);
     renderCollapsedNote(currentTrees);
-    return;
   }
-  graphClickTimer = setTimeout(() => openEditor(task), 250);
 }
 
 // Закрыть меню задачи (при зуме, перетаскивании, клике по графу)

@@ -721,6 +721,60 @@ function toggleDone(task) {
   });
 }
 
+// Окно «Выполненные»: все закрытые задачи, свежие сверху, с поиском; «Вернуть» открывает задачу снова
+function openDoneList() {
+  const backdrop = el("div", "dialog-backdrop");
+  const box = el("div", "dialog done-dialog");
+  const input = el("input", "take-input");
+  input.placeholder = "Найти среди выполненных";
+  const list = el("ul", "parent-list done-list");
+  const close = () => { window.removeEventListener("keydown", onKey, true); backdrop.remove(); };
+  const ago = (doneAt) => {
+    if (!doneAt) return "";
+    const days = Math.floor((Date.now() - new Date(`${doneAt.replace(" ", "T")}Z`)) / 86400000);
+    return days <= 0 ? "сегодня" : days === 1 ? "вчера" : `${days} ${plural(days, "день", "дня", "дней")} назад`;
+  };
+  const render = () => {
+    const q = input.value.trim().toLowerCase();
+    const done = [];
+    const walk = (task, path) => {
+      if (task.status === "done" && path.length) done.push({ task, path: path.slice(1).join(" › ") || path[0] });
+      task.children.forEach((child) => walk(child, [...path, task.title]));
+    };
+    currentTrees.forEach((tree) => walk(tree, []));
+    const items = done.filter(({ task, path }) => `${task.title} ${path}`.toLowerCase().includes(q))
+      .sort((a, b) => (b.task.done_at ?? "").localeCompare(a.task.done_at ?? "")).slice(0, 100);
+    list.replaceChildren(...items.map(({ task, path }) => {
+      const li = el("li", "done-item");
+      const text = el("div", "done-text");
+      text.append(el("span", "", task.title), el("span", "path", [path, ago(task.done_at)].filter(Boolean).join(" · ")));
+      const back = el("button", "btn", "Вернуть");
+      back.addEventListener("click", async () => {
+        await act(() => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
+        render();
+      });
+      li.append(text, back);
+      return li;
+    }));
+    if (!items.length) list.append(el("li", "path", q ? "Ничего не найдено" : "Выполненных задач пока нет"));
+  };
+  const onKey = (event) => {
+    if (event.key !== "Escape") return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    close();
+  };
+  box.append(el("div", "dialog-title", "Выполненные"), input, list);
+  backdrop.append(box);
+  document.body.append(backdrop);
+  window.addEventListener("keydown", onKey, true);
+  backdrop.addEventListener("mousedown", (event) => { if (event.target === backdrop) close(); });
+  input.addEventListener("input", render);
+  render();
+  input.focus();
+}
+document.getElementById("done-open").addEventListener("click", openDoneList);
+
 // Плашка внизу «… закрыта · Вернуть» на 6 с: «Вернуть» открывает задачу снова
 const undoEl = el("div", "undo-toast");
 undoEl.hidden = true;

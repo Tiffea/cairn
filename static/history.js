@@ -37,6 +37,20 @@ function renderHistory() {
       li.append(big);
     }
     li.addEventListener("click", () => { location.hash = `#/list/${task.id}`; });
+    // Правый клик (на телефоне — долгое нажатие) — меню задачи; у закрытой там «Открыть снова»
+    li.addEventListener("contextmenu", (event) => {
+      event.preventDefault();
+      openTaskMenu(task.id, event.clientX, event.clientY);
+    });
+    let pressTimer = null;
+    li.addEventListener("pointerdown", (event) => {
+      if (event.pointerType !== "touch") return;
+      pressTimer = setTimeout(() => { li.dataset.menu = "1"; openTaskMenu(task.id, event.clientX, event.clientY); }, 550);
+    });
+    ["pointerup", "pointercancel", "pointermove"].forEach((type) => li.addEventListener(type, () => clearTimeout(pressTimer)));
+    li.addEventListener("click", (event) => {
+      if (li.dataset.menu) { delete li.dataset.menu; event.stopImmediatePropagation(); }
+    }, true);
     return li;
   });
   historyListEl.replaceChildren(...items);
