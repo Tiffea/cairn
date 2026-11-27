@@ -64,7 +64,9 @@ CAIRN_BIND=100.101.102.103
 docker compose run --rm backup python backup.py
 ```
 
-Восстановить из копии:
+Скачать бэкап и восстановить из файла можно и в интерфейсе: **Настройки (S) → Данные**. Перед восстановлением текущая база копируется рядом с собой (`cairn.db.before-restore-<дата>`).
+
+Восстановить из копии вручную:
 
 ```bash
 docker compose stop cairn
@@ -114,7 +116,7 @@ python3 -m venv .venv
 | Файл | Что внутри |
 |---|---|
 | `app.py`, `db.py`, `schema.sql` | приложение, подключение к SQLite, схема и миграции |
-| `api.py`, `rewards_api.py` | REST API задач и наград |
+| `api.py`, `rewards_api.py`, `board.py`, `backup_api.py` | REST API задач, наград, канбана, бэкапа |
 | `progress.py`, `points.py` | расчёт процентов, копилка баллов |
 | `static/` | интерфейс: список, граф, редактор, поиск, панель |
 | `mcp_server.py` | MCP-сервер |

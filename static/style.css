@@ -512,6 +512,7 @@ body.filtering .sub-input.persistent { display: none; }
 .palette-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); }
 .settings-section + .settings-section { margin-top: 24px; }
 .settings-section .settings-row + .settings-row { margin-top: 8px; }
+.settings-row .btn { flex: none; text-decoration: none; color: var(--text); font-size: 14px; padding: 6px 14px; cursor: pointer; }
 
 /* Настройки */
 .settings-title { font-size: 22px; margin: 0 0 20px; }

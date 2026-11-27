@@ -4,6 +4,7 @@ from pathlib import Path
 from flask import Flask
 
 import api
+import backup_api
 import board
 import db
 import rewards_api
@@ -18,6 +19,9 @@ def create_app(database=None):
     app.register_blueprint(api.bp)
     app.register_blueprint(rewards_api.bp)
     app.register_blueprint(board.bp)
+    app.register_blueprint(backup_api.bp)
+    # Файл бэкапа при восстановлении — не больше 64 МБ
+    app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
 
     # Браузер перед каждым использованием сверяется с сервером (ответ 304, если не изменилось) —
     # после обновления сразу видна новая версия, без ⌘⇧R

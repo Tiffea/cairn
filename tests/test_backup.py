@@ -1,29 +1,45 @@
-import sqlite3
-
-from backup import backup_once
+import io
 
 
-# Копия содержит данные; старые копии сверх keep удаляются
-def test_backup_and_rotation(tmp_path, monkeypatch):
-    db = tmp_path / "cairn.db"
-    conn = sqlite3.connect(db)
-    conn.execute("CREATE TABLE tasks (id INTEGER PRIMARY KEY, title TEXT)")
-    conn.execute("INSERT INTO tasks (title) VALUES ('Linux')")
+# Бэкап — файл SQLite с именем cairn-<дата>.db
+def test_download(client):
+    client.post("/api/tasks", json={"title": "M"})
+    resp = client.get("/api/backup")
+    assert resp.status_code == 200
+    assert resp.data.startswith(b"SQLite format 3\x00")
+    assert "cairn-" in resp.headers["Content-Disposition"]
+
+
+# Скачал → удалил всё → восстановил: данные вернулись, рядом осталась копия базы до восстановления
+def test_restore_roundtrip(client, tmp_path):
+    m = client.post("/api/tasks", json={"title": "M"}).json
+    client.post("/api/tasks", json={"title": "a", "parent_id": m["id"], "story_points": 3})
+    backup = client.get("/api/backup").data
+    client.post("/api/reset", json={"confirm": "удалить"})
+    assert client.get("/api/milestones").json == []
+
+    resp = client.post("/api/restore", data={"file": (io.BytesIO(backup), "b.db")},
+                       content_type="multipart/form-data")
+    assert resp.status_code == 200
+    assert resp.json["restored"]["tasks"] == 2
+    assert client.get("/api/milestones").json[0]["title"] == "M"
+    assert list(tmp_path.glob("test.db.before-restore-*"))
+
+
+# Не база, не Cairn, нет файла — 400, текущие данные не тронуты
+def test_restore_rejects(client, tmp_path):
+    client.post("/api/tasks", json={"title": "M"})
+    bad = client.post("/api/restore", data={"file": (io.BytesIO(b"hello"), "x.db")},
+                      content_type="multipart/form-data")
+    assert bad.status_code == 400
+    import sqlite3
+    other = tmp_path / "other.db"
+    conn = sqlite3.connect(other)
+    conn.execute("CREATE TABLE notes (id INTEGER)")
     conn.commit()
     conn.close()
-
-    dest = tmp_path / "backups"
-    for i in range(3):
-        (dest).mkdir(exist_ok=True)
-        (dest / f"cairn-2020-01-0{i + 1}_000000.db").write_bytes(b"old")
-    target = backup_once(db, dest, keep=2)
-
-    copy = sqlite3.connect(target)
-    assert copy.execute("SELECT title FROM tasks").fetchone()[0] == "Linux"
-    copy.close()
-    assert sorted(p.name for p in dest.iterdir()) == ["cairn-2020-01-03_000000.db", target.name]
-
-
-# Базы ещё нет — копия не создаётся, ошибки нет
-def test_backup_missing_db(tmp_path):
-    assert backup_once(tmp_path / "nope.db", tmp_path / "b", keep=3) is None
+    foreign = client.post("/api/restore", data={"file": (io.BytesIO(other.read_bytes()), "o.db")},
+                          content_type="multipart/form-data")
+    assert foreign.status_code == 400 and "Cairn" in foreign.json["error"]
+    assert client.post("/api/restore").status_code == 400
+    assert client.get("/api/milestones").json[0]["title"] == "M"

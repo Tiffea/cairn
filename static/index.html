@@ -104,6 +104,20 @@
     </section>
     <section class="settings-section">
       <h2>Данные</h2>
+      <div class="settings-row">
+        <div>
+          <div class="settings-name">Скачать бэкап</div>
+          <div class="settings-text">Вся база одним файлом: задачи, доски, награды, история баллов.</div>
+        </div>
+        <a id="backup-download" class="btn" href="/api/backup" download>Скачать</a>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-name">Восстановить из бэкапа</div>
+          <div class="settings-text">Текущие данные заменятся данными из файла. Копия текущей базы сохранится на сервере рядом с ней.</div>
+        </div>
+        <label class="btn">Выбрать файл…<input id="backup-file" type="file" accept=".db,.sqlite,application/vnd.sqlite3" hidden></label>
+      </div>
       <div class="settings-row danger-zone">
         <div>
           <div class="settings-name">Удалить все данные</div>

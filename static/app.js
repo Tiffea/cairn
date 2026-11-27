@@ -1000,6 +1000,33 @@ function renderAddSub(task) {
   return button;
 }
 
+// Восстановить из бэкапа: выбрать файл → подтвердить → загрузить; после — перечитать всё
+document.getElementById("backup-file").addEventListener("change", async (event) => {
+  const file = event.target.files[0];
+  event.target.value = "";
+  if (!file) return;
+  const yes = await confirmDialog({
+    title: `Восстановить из «${file.name}»?`,
+    text: "Все текущие задачи, доски и награды заменятся данными из файла. Копия текущей базы останется на сервере.",
+    ok: "Восстановить", danger: true,
+  });
+  if (!yes) return;
+  const form = new FormData();
+  form.append("file", file);
+  const resp = await fetch("/api/restore", { method: "POST", body: form });
+  const data = await resp.json().catch(() => ({}));
+  if (!resp.ok) {
+    alert(`Не восстановлено: ${data.error ?? resp.status}`);
+    return;
+  }
+  for (const key of ["history", "collapsed", "graphCollapsed"]) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+  alert(`Восстановлено: задач ${data.restored.tasks}, наград ${data.restored.rewards}.`);
+  location.hash = "#/list";
+  location.reload();
+});
+
 // «Удалить все данные»: подтверждение словом, затем удаление на сервере и сброс состояния вида в браузере
 document.getElementById("reset-all").addEventListener("click", async () => {
   const answer = prompt(
