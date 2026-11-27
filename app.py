@@ -7,6 +7,7 @@ import api
 import backup_api
 import board
 import db
+import materials_api
 import rewards_api
 
 
@@ -20,6 +21,7 @@ def create_app(database=None):
     app.register_blueprint(rewards_api.bp)
     app.register_blueprint(board.bp)
     app.register_blueprint(backup_api.bp)
+    app.register_blueprint(materials_api.bp)
     # Файл бэкапа при восстановлении — не больше 64 МБ
     app.config["MAX_CONTENT_LENGTH"] = 64 * 1024 * 1024
 

@@ -56,6 +56,25 @@ CREATE TABLE IF NOT EXISTS board_columns (
 
 CREATE INDEX IF NOT EXISTS idx_board_columns_milestone ON board_columns(milestone_id);
 
+-- Материалы milestone: дерево папок, ссылок и файлов. Файл лежит на диске рядом с базой (files/<stored>)
+CREATE TABLE IF NOT EXISTS materials (
+    id            INTEGER PRIMARY KEY,
+    milestone_id  INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
+    parent_id     INTEGER REFERENCES materials(id) ON DELETE CASCADE,
+    kind          TEXT NOT NULL CHECK (kind IN ('folder', 'link', 'file')),
+    title         TEXT NOT NULL,
+    url           TEXT,
+    note          TEXT,
+    tags          TEXT,
+    stored        TEXT,
+    mime          TEXT,
+    size          INTEGER,
+    position      INTEGER NOT NULL DEFAULT 0,
+    created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+);
+
+CREATE INDEX IF NOT EXISTS idx_materials_milestone ON materials(milestone_id);
+
 -- Награды milestone: название и цена в баллах
 CREATE TABLE IF NOT EXISTS rewards (
     id            INTEGER PRIMARY KEY,
