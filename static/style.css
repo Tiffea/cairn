@@ -212,8 +212,8 @@ nav { display: flex; align-items: center; }
 .fill { height: 100%; background: var(--fill); }
 .percent { text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
 
-/* Строка действий под названием: раскрывается при наведении на задачу (с короткой задержкой,
-   чтобы не мигала, когда мышь проходит по списку); на телефоне видна всегда */
+/* Строка действий под названием: раскрывается, если задержать мышь на задаче 2,5 с;
+   на телефоне видна всегда */
 .row { row-gap: 0; }
 .row-actions {
   grid-column: 3 / -1; grid-row: 2;
@@ -222,11 +222,13 @@ nav { display: flex; align-items: center; }
   /* Уходит медленно: ждёт 0,3 с и сворачивается за 0,4 с */
   transition: max-height 0.4s ease 0.3s, opacity 0.35s ease 0.3s, margin 0.4s ease 0.3s;
 }
-/* Появляется быстро: через 0,12 с за 0,15 с */
-.row:hover .row-actions, .row-actions:focus-within {
+/* Появляется, только если мышь задержалась на задаче 2,5 с, — за 0,15 с */
+.row:hover .row-actions {
   max-height: 28px; opacity: 1; margin-top: 4px;
-  transition: max-height 0.15s ease 0.12s, opacity 0.15s ease 0.12s, margin 0.15s ease 0.12s;
+  transition: max-height 0.15s ease 2.5s, opacity 0.15s ease 2.5s, margin 0.15s ease 2.5s;
 }
+/* С клавиатуры (Tab на кнопку) — сразу */
+.row-actions:focus-within { max-height: 28px; opacity: 1; margin-top: 4px; transition: none; }
 .row.actions-pinned .row-actions { max-height: 28px; opacity: 1; margin-top: 4px; transition: none; }
 @media (hover: none) { .row-actions { max-height: 28px; opacity: 1; margin-top: 2px; } }
 .row-actions button { border: 0; background: none; padding: 2px 0; cursor: pointer; font-size: 12px; }
