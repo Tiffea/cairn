@@ -16,7 +16,7 @@
   --priority: #d9774b;
   --soft-red: #e8807f;
   --deep-blue: #5b8cf2;
-  --topic: #8aa04f;
+  --topic: #3f8a5a;
   color-scheme: dark;
 }
 
@@ -38,7 +38,7 @@
   --priority: #b5532a;
   --soft-red: #d4615f;
   --deep-blue: #2348a8;
-  --topic: #5c6f27;
+  --topic: #1f5c38;
   color-scheme: light;
 }
 
@@ -61,7 +61,7 @@
   --priority: #d08770;
   --soft-red: #bf616a;
   --deep-blue: #81a1c1;
-  --topic: #9aad6a;
+  --topic: #5c8a68;
   color-scheme: dark;
 }
 :root[data-palette="nord"][data-theme="light"] {
@@ -81,7 +81,7 @@
   --priority: #c06a4f;
   --soft-red: #bf616a;
   --deep-blue: #5e81ac;
-  --topic: #5f7232;
+  --topic: #2f5f3e;
   color-scheme: light;
 }
 /* Север: карточки на ступень светлее колонок; выбранные плашки — мягкие, без яркой заливки */
