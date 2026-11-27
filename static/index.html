@@ -41,6 +41,7 @@
     <div class="plate plate-nav" data-plate="nav">
       <a class="tab menu-row" href="#/list" data-view="list"><span class="mi">▤</span><span class="label">Список</span><kbd>L</kbd></a>
       <a class="tab menu-row" href="#/graph" data-view="graph"><span class="mi">◉</span><span class="label">Граф</span><kbd>G</kbd></a>
+      <a class="tab menu-row" href="#/board" data-view="board"><span class="mi">▥</span><span class="label">Канбан</span><kbd>K</kbd></a>
     </div>
     <div class="plate plate-history" data-plate="history">
       <div class="plate-title">История</div>
@@ -70,6 +71,12 @@
     <nav id="list-crumbs" class="list-crumbs"></nav>
     <div id="tree"></div>
   </main>
+
+  <!-- Канбан: доска выбранного milestone -->
+  <section id="view-board">
+    <nav id="board-milestones" class="board-tabs"></nav>
+    <div id="board" class="board"></div>
+  </section>
 
   <!-- Граф -->
   <section id="view-graph">
@@ -244,5 +251,6 @@
   <script src="/static/wallet.js"></script>
   <script src="/static/editor.js"></script>
   <script src="/static/graph.js"></script>
+  <script src="/static/board.js"></script>
 </body>
 </html>

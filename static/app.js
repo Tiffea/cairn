@@ -614,11 +614,13 @@ document.getElementById("theme-toggle").addEventListener("click", () => {
   applyTheme(theme);
 });
 
-// Переключить вид по адресу (#/list, #/list/<id>, #/graph, #/graph/<id>); «назад» браузера работает сам
+// Переключить вид по адресу (#/list, #/list/<id>, #/graph, #/graph/<id>, #/board, #/board/<id>);
+// «назад» браузера работает сам
 function route() {
   const graph = location.hash.match(/^#\/graph(?:\/(\d+))?$/);
+  const board = location.hash.match(/^#\/board(?:\/(\d+))?$/);
   const list = location.hash.match(/^#\/list\/(\d+)$/);
-  const view = graph ? "graph" : "list";
+  const view = graph ? "graph" : board ? "board" : "list";
   const focus = list ? Number(list[1]) : null;
   if (view === "list" && focus !== listFocusId) {
     listFocusId = focus;
@@ -634,6 +636,7 @@ function route() {
   section.classList.add("view-enter");
   closeGraphMenu();
   if (view === "graph") showGraph(graph[1] ? Number(graph[1]) : null);
+  if (view === "board") showBoard(board[1] ? Number(board[1]) : null);
   if (focus !== null) recordVisit(focus);
 }
 
@@ -894,7 +897,7 @@ function togglePanel() {
 }
 
 // Горячие клавиши по физической клавише (работают в любой раскладке):
-// G — граф, L — список, T — день/ночь, [ — панель; ⌘G — граф, ⌘\ — панель (откуда угодно)
+// G — граф, L — список, K — канбан, T — день/ночь, [ — панель; ⌘G — граф, ⌘\ — панель (откуда угодно)
 document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.code === "KeyG") {
     event.preventDefault();
@@ -909,6 +912,7 @@ document.addEventListener("keydown", (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey || event.repeat || isTyping(event)) return;
   if (event.code === "KeyG") location.hash = "#/graph";
   if (event.code === "KeyL") location.hash = "#/list";
+  if (event.code === "KeyK") location.hash = "#/board";
   if (event.code === "KeyT") document.getElementById("theme-toggle").click();
   if (event.code === "BracketLeft") togglePanel();
 });
