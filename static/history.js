@@ -92,5 +92,5 @@ function applyPlateOrder() {
 
 applyPlateOrder();
 
+// История рисуется после каждой загрузки дерева (findTask из graph.js к этому моменту уже есть)
 treeListeners.push(renderHistory);
-renderHistory();
