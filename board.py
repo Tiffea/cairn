@@ -157,6 +157,28 @@ def after_reopen(db, task_id):
         db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ?", (task_id,))
 
 
+# Новая подзадача у задачи на доске: задача становится темой (едет в колонку тем, если её там нет),
+# а подзадача — в колонку подзадач тем (без срока получает срок темы). Лимиты здесь не мешают
+def after_new_child(db, parent_id, child_id):
+    parent = db.execute("SELECT t.*, c.milestone_id, c.is_done, c.role FROM tasks t "
+                        "JOIN board_columns c ON c.id = t.board_column_id WHERE t.id = ?", (parent_id,)).fetchone()
+    child = db.execute("SELECT * FROM tasks WHERE id = ?", (child_id,)).fetchone()
+    if parent is None or child is None or child["board_column_id"] is not None:
+        return
+    if db.execute("SELECT 1 FROM tasks WHERE parent_id = ?", (child_id,)).fetchone():
+        return
+    topic = column_by_role(db, parent["milestone_id"], "topic")
+    kids = column_by_role(db, parent["milestone_id"], "children")
+    if kids is None:
+        return
+    if topic and parent["role"] != "topic" and not parent["is_done"]:
+        place(db, parent_id, topic["id"])
+    if not child["due_date"] and parent["due_date"]:
+        db.execute("UPDATE tasks SET due_date = ? WHERE id = ?", (parent["due_date"], child_id))
+    if child["status"] == "open":
+        place(db, child_id, kids["id"])
+
+
 # Проверка полей колонки: название (непустое), лимит (целое ≥ 1 или null), «готово» (true/false)
 def check_column(data, partial):
     if not isinstance(data, dict):
@@ -319,12 +341,12 @@ def put_on_board(task_id):
     return board_payload(db, milestone_id)
 
 
-# Убрать задачу с доски (задача остаётся в списке)
+# Убрать задачу с доски вместе с её подзадачами (в списке всё остаётся, статусы не меняются)
 @bp.delete("/tasks/<int:task_id>/board")
 def remove_from_board(task_id):
     db = get_db()
     if db.execute("SELECT 1 FROM tasks WHERE id = ?", (task_id,)).fetchone() is None:
         abort(404)
     with db:
-        db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ?", (task_id,))
+        db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ? OR parent_id = ?", (task_id, task_id))
     return "", 204

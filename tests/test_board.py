@@ -155,3 +155,27 @@ def test_topic_to_done(client, insert):
     board = client.post("/api/tasks/2/board", json={"column_id": cols["Готово"]}).json
     assert sorted(card_titles(board)["Готово"]) == ["a", "b", "Проект"]
     assert client.get("/api/milestones/1/points").json["balance"] == 5
+
+
+# Новая подзадача у задачи на доске: задача — в «Тему», подзадача — в «Эту неделю» со сроком темы
+def test_new_child_goes_to_week(client, insert):
+    cols = setup(client, insert)
+    client.post("/api/tasks/3/board", json={"column_id": cols["Сегодня"]})
+    child = client.post("/api/tasks", json={"title": "шаг", "parent_id": 3}).json
+    board = client.get("/api/milestones/1/board").json
+    assert card_titles(board)["Тема"] == ["a"]
+    assert card_titles(board)["Эта неделя"] == ["шаг"]
+    assert client.get(f"/api/tasks/{child['id']}/tree").json["due_date"] == "2026-12-01"
+    client.post("/api/tasks/4/move", json={"parent_id": 3})
+    assert card_titles(client.get("/api/milestones/1/board").json)["Эта неделя"] == ["шаг", "b"]
+
+
+# Убрать тему с доски — уходят и её подзадачи, статусы не меняются
+def test_remove_topic_with_children(client, insert):
+    cols = setup(client, insert)
+    client.patch("/api/tasks/2", json={"due_date": "2026-12-10"})
+    client.post("/api/tasks/2/board", json={"column_id": cols["Тема"]})
+    client.delete("/api/tasks/2/board")
+    board = client.get("/api/milestones/1/board").json
+    assert all(not c["tasks"] for c in board["columns"])
+    assert client.get("/api/tasks/3/tree").json["status"] == "open"

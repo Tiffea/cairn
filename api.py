@@ -146,6 +146,7 @@ def create_task():
              story_points, position))
         if parent_id is not None:
             points.reopen_chain(db, parent_id)
+            board.after_new_child(db, parent_id, cur.lastrowid)
 
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(task), 201
@@ -299,6 +300,8 @@ def move_task(task_id):
         if parent_id is None or points.milestone_of(db, task_id) != old_milestone:
             db.execute(SUBTREE_CTE + "UPDATE tasks SET board_column_id = NULL WHERE id IN (SELECT id FROM sub)",
                        (task_id,))
+        if parent_id is not None:
+            board.after_new_child(db, parent_id, task_id)
 
     return dict(db.execute("SELECT * FROM tasks WHERE id = ?", (task_id,)).fetchone())
 
