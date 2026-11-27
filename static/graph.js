@@ -91,7 +91,8 @@ async function ensureNetwork(view) {
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
-  view.network.on("dragStart", () => { closeGraphMenu(); closeGraphAdd(); });
+  view.network.on("dragStart", (params) => { closeGraphMenu(); closeGraphAdd(); draggingNode = params.nodes.length > 0; });
+  view.network.on("dragEnd", () => { draggingNode = false; lastPositions.clear(); });
   view.network.on("zoom", closeGraphMenu);
   view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
   view.network.on("blurNode", () => { glowBranch(view, null); showFullName(view, null); });
@@ -719,15 +720,77 @@ breathingInput.addEventListener("change", () => {
   try { localStorage.setItem("graphBreathing", breathing); } catch {}
 });
 
+// Без вращения и сноса: из скоростей узлов вычитается общий поворот вокруг центра графа и общий сдвиг.
+// Каждый узел по-прежнему движется сам по себе, но граф целиком не крутится и не уплывает
+function cancelSpin(network, velocities) {
+  const bodies = network.body.nodes;
+  const ids = graphView.nodes.getIds().filter((id) => velocities[id] && bodies[id]);
+  if (ids.length < 3) return;
+  let cx = 0, cy = 0, vx = 0, vy = 0;
+  for (const id of ids) { cx += bodies[id].x; cy += bodies[id].y; vx += velocities[id].x; vy += velocities[id].y; }
+  cx /= ids.length; cy /= ids.length; vx /= ids.length; vy /= ids.length;
+  let torque = 0, inertia = 0;
+  for (const id of ids) {
+    const rx = bodies[id].x - cx, ry = bodies[id].y - cy;
+    torque += rx * (velocities[id].y - vy) - ry * (velocities[id].x - vx);
+    inertia += rx * rx + ry * ry;
+  }
+  const omega = inertia ? torque / inertia : 0;
+  for (const id of ids) {
+    const rx = bodies[id].x - cx, ry = bodies[id].y - cy;
+    velocities[id].x -= vx - omega * ry;
+    velocities[id].y -= vy + omega * rx;
+  }
+}
+
+// Поправка по положениям: на сколько граф повернулся и сдвинулся с прошлого кадра — столько вернуть
+// (физика делает несколько шагов между кадрами, одной поправки скоростей мало). Пока узел тащат — не мешаем
+const lastPositions = new Map();
+let draggingNode = false;
+function undoTurn(network) {
+  const bodies = network.body.nodes;
+  const ids = graphView.nodes.getIds().filter((id) => bodies[id] && lastPositions.has(id));
+  if (!draggingNode && ids.length >= 3) {
+    let cx = 0, cy = 0, dx = 0, dy = 0;
+    for (const id of ids) {
+      const prev = lastPositions.get(id);
+      cx += prev.x; cy += prev.y; dx += bodies[id].x - prev.x; dy += bodies[id].y - prev.y;
+    }
+    cx /= ids.length; cy /= ids.length; dx /= ids.length; dy /= ids.length;
+    let turn = 0, inertia = 0;
+    for (const id of ids) {
+      const prev = lastPositions.get(id);
+      const rx = prev.x - cx, ry = prev.y - cy;
+      turn += rx * (bodies[id].y - prev.y - dy) - ry * (bodies[id].x - prev.x - dx);
+      inertia += rx * rx + ry * ry;
+    }
+    const angle = inertia ? -turn / inertia : 0;
+    const cos = Math.cos(angle), sin = Math.sin(angle);
+    const ncx = cx + dx, ncy = cy + dy;
+    for (const id of graphView.nodes.getIds()) {
+      const b = bodies[id];
+      if (!b) continue;
+      const rx = b.x - ncx, ry = b.y - ncy;
+      b.x = cx + rx * cos - ry * sin;
+      b.y = cy + rx * sin + ry * cos;
+    }
+  }
+  lastPositions.clear();
+  for (const id of graphView.nodes.getIds()) if (bodies[id]) lastPositions.set(id, { x: bodies[id].x, y: bodies[id].y });
+}
+
 // Дыхание: на каждый узел постоянно действует мягкая сила, медленно меняющая направление по синусоиде
 // (у каждого узла свой ритм и сдвиг фазы) — узлы плавно покачиваются, а не вздрагивают
 const breathPhase = new Map();
 function breathStep(time) {
   requestAnimationFrame(breathStep);
   const network = graphView.network;
-  if (!breathing || !network || document.hidden || document.body.dataset.view !== "graph") return;
+  if (!network || document.hidden || document.body.dataset.view !== "graph") return;
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
+  if (!network.physics.stabilized) cancelSpin(network, velocities);
+  undoTurn(network);
+  if (!breathing) return;
   for (const id of graphView.nodes.getIds()) {
     const v = velocities[id];
     if (!v) continue;
