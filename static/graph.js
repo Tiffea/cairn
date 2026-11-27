@@ -76,6 +76,7 @@ async function ensureNetwork(view) {
   applyEdgeWidth(view);
   applyRepulsion(view);
   applyLabelScale(view);
+  applyIdlePhysics(view);
   view.network.on("click", (params) => onGraphClick(view, params));
   // Двойной клик по узлу — открыть задачу в редакторе
   view.network.on("doubleClick", (params) => {
@@ -504,7 +505,7 @@ function settleSlowly(view, fast = false) {
     limit = Math.min(50, limit * 1.35);
     view.network.setOptions({ physics: { maxVelocity: limit } });
     if (limit < 50) view.settleTimer = setTimeout(relax, 150);
-    else view.network.setOptions({ physics: { minVelocity: 0.75 } });
+    else applyIdlePhysics(view);
   };
   view.settleTimer = setTimeout(relax, fast ? 500 : SETTLE_MS);
 }
@@ -728,7 +729,14 @@ breathingInput.checked = breathing;
 breathingInput.addEventListener("change", () => {
   breathing = breathingInput.checked;
   try { localStorage.setItem("graphBreathing", breathing); } catch {}
+  applyIdlePhysics(graphView);
 });
+
+// Порог «успокоения»: при «Живом графе» низкий — физика не засыпает и не просыпается рывками,
+// узлы плывут понемногу каждый кадр; без него — обычный, граф успокаивается и стоит
+function applyIdlePhysics(view) {
+  view.network?.setOptions({ physics: { minVelocity: breathing ? 0.02 : 0.75 } });
+}
 
 // Без вращения и сноса: из скоростей узлов вычитается общий поворот вокруг центра графа и общий сдвиг.
 // Каждый узел по-прежнему движется сам по себе, но граф целиком не крутится и не уплывает
