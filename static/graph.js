@@ -49,6 +49,9 @@ const GRAPH_OPTIONS = {
   physics: {
     solver: "forceAtlas2Based",
     forceAtlas2Based: { gravitationalConstant: -90, springLength: 110, springConstant: 0.12, damping: 0.3, avoidOverlap: 0.5 },
+    // Постоянный шаг: при медленных кадрах (сдвиг, зум) vis иначе увеличивал шаг — узлы двигались рывками
+    adaptiveTimestep: false,
+    timestep: 0.5,
     stabilization: { iterations: 200 },
   },
 };
@@ -91,9 +94,14 @@ async function ensureNetwork(view) {
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
-  view.network.on("dragStart", (params) => { closeGraphMenu(); closeGraphAdd(); draggingNode = params.nodes.length > 0; });
-  view.network.on("dragEnd", () => { draggingNode = false; lastPositions.clear(); });
-  view.network.on("zoom", closeGraphMenu);
+  view.network.on("dragStart", (params) => {
+    closeGraphMenu(); closeGraphAdd();
+    draggingNode = params.nodes.length > 0;
+    markInteraction(!draggingNode);
+  });
+  view.network.on("dragging", () => markInteraction(!draggingNode));
+  view.network.on("dragEnd", () => { markInteraction(!draggingNode); draggingNode = false; });
+  view.network.on("zoom", () => { closeGraphMenu(); markInteraction(true); });
   view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
   view.network.on("blurNode", () => { glowBranch(view, null); showFullName(view, null); });
   view.el.addEventListener("wheel", (event) => onWheel(view, event), { passive: false, capture: true });
@@ -112,6 +120,7 @@ function onWheel(view, event) {
   event.preventDefault();
   event.stopPropagation();
   closeGraphMenu();
+  markInteraction(true);
   if (event.ctrlKey || event.metaKey) {
     const factor = Math.exp(-event.deltaY * ZOOM_SENSITIVITY);
     zoomTo(view, (view.zoom.target ?? view.network.getScale()) * factor, pointerIn(view, event));
@@ -132,6 +141,7 @@ function onGesture(view, event, start) {
 
 // Задать целевой масштаб и точку, которая должна остаться под курсором
 function zoomTo(view, target, anchorDom) {
+  markInteraction(true);
   view.zoom.target = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, target));
   view.zoom.anchorDom = anchorDom;
   view.zoom.anchorCanvas = view.network.DOMtoCanvas(anchorDom);
@@ -722,9 +732,9 @@ breathingInput.addEventListener("change", () => {
 
 // Без вращения и сноса: из скоростей узлов вычитается общий поворот вокруг центра графа и общий сдвиг.
 // Каждый узел по-прежнему движется сам по себе, но граф целиком не крутится и не уплывает
-function cancelSpin(network, velocities) {
+function cancelSpin(network, velocities, allIds) {
   const bodies = network.body.nodes;
-  const ids = graphView.nodes.getIds().filter((id) => velocities[id] && bodies[id]);
+  const ids = allIds.filter((id) => velocities[id] && bodies[id]);
   if (ids.length < 3) return;
   let cx = 0, cy = 0, vx = 0, vy = 0;
   for (const id of ids) { cx += bodies[id].x; cy += bodies[id].y; vx += velocities[id].x; vy += velocities[id].y; }
@@ -747,9 +757,9 @@ function cancelSpin(network, velocities) {
 // (физика делает несколько шагов между кадрами, одной поправки скоростей мало). Пока узел тащат — не мешаем
 const lastPositions = new Map();
 let draggingNode = false;
-function undoTurn(network) {
+function undoTurn(network, allIds) {
   const bodies = network.body.nodes;
-  const ids = graphView.nodes.getIds().filter((id) => bodies[id] && lastPositions.has(id));
+  const ids = allIds.filter((id) => bodies[id] && lastPositions.has(id));
   if (!draggingNode && ids.length >= 3) {
     let cx = 0, cy = 0, dx = 0, dy = 0;
     for (const id of ids) {
@@ -767,7 +777,7 @@ function undoTurn(network) {
     const angle = inertia ? -turn / inertia : 0;
     const cos = Math.cos(angle), sin = Math.sin(angle);
     const ncx = cx + dx, ncy = cy + dy;
-    for (const id of graphView.nodes.getIds()) {
+    for (const id of allIds) {
       const b = bodies[id];
       if (!b) continue;
       const rx = b.x - ncx, ry = b.y - ncy;
@@ -776,22 +786,34 @@ function undoTurn(network) {
     }
   }
   lastPositions.clear();
-  for (const id of graphView.nodes.getIds()) if (bodies[id]) lastPositions.set(id, { x: bodies[id].x, y: bodies[id].y });
+  for (const id of allIds) if (bodies[id]) lastPositions.set(id, { x: bodies[id].x, y: bodies[id].y });
 }
 
 // Дыхание: на каждый узел постоянно действует мягкая сила, медленно меняющая направление по синусоиде
 // (у каждого узла свой ритм и сдвиг фазы) — узлы плавно покачиваются, а не вздрагивают
 const breathPhase = new Map();
+// Пока граф трогают (тащат узел, двигают или приближают обзор) и полсекунды после — дыхание и поправки
+// на паузе: меньше работы на кадр, перетаскивание плавное, а физика успевает успокоиться
+// Сдвиг и зум обзора (view = true) ещё и замораживают физику — узлы стоят, двигается только камера
+let interactingUntil = 0;
+function markInteraction(view = false) {
+  interactingUntil = performance.now() + 500;
+  lastPositions.clear();
+  if (view === true) graphView.network?.stopSimulation();
+}
+
 function breathStep(time) {
   requestAnimationFrame(breathStep);
   const network = graphView.network;
   if (!network || document.hidden || document.body.dataset.view !== "graph") return;
+  if (time < interactingUntil) return;
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
-  if (!network.physics.stabilized) cancelSpin(network, velocities);
-  undoTurn(network);
+  const ids = network.body.nodeIndices;
+  if (!network.physics.stabilized) cancelSpin(network, velocities, ids);
+  undoTurn(network, ids);
   if (!breathing) return;
-  for (const id of graphView.nodes.getIds()) {
+  for (const id of ids) {
     const v = velocities[id];
     if (!v) continue;
     if (!breathPhase.has(id)) {
