@@ -267,6 +267,17 @@ function renderTaskMenu() {
   if (!found) return closeTaskMenu();
   const task = found.task;
   const rows = [el("div", "task-menu-title", task.title)];
+  // Закрытая задача — сразу «вернуть»
+  if (task.status === "done") {
+    const back = el("button", "chip-btn", "↩ Открыть снова");
+    back.addEventListener("click", async () => {
+      await act(() => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
+      if (taskMenuId === task.id) renderTaskMenu();
+    });
+    const box = el("div", "task-menu-actions");
+    box.append(back);
+    rows.push(box);
+  }
   // Действия места, откуда открыли меню (на графе: открыть, свернуть ветку, …) — кнопками под названием
   if (taskMenuActions.length) {
     const box = el("div", "task-menu-actions");
@@ -296,34 +307,15 @@ function renderTaskMenu() {
   prio.addEventListener("change", () => patchFromMenu({ priority: prio.checked }));
   line("Приоритет", prio);
 
-  const shift = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return isoDate(d); };
+  // Срок: одна кнопка — «Задать срок» или текущий срок; варианты открываются в окне
   const dueBox = el("div", "task-menu-due");
-  for (const [label, days] of [["сегодня", 0], ["завтра", 1], ["+неделя", 7]]) {
-    const b = el("button", shift(days) === task.due_date ? "chip-btn on" : "chip-btn", label);
-    b.addEventListener("click", () => patchFromMenu({ due_date: shift(days) }));
-    dueBox.append(b);
-  }
-  const date = el("input", "due-input");
-  date.type = "date";
-  date.value = task.due_date ?? "";
-  date.addEventListener("change", () => patchFromMenu({ due_date: date.value || null }));
-  // Без срока поле даты прячется за кнопкой «дата…» (пустое поле Safari рисует сегодняшним числом)
-  if (task.due_date) dueBox.append(date);
-  else {
-    const pick = el("button", "chip-btn", "дата…");
-    pick.addEventListener("click", () => {
-      pick.replaceWith(date);
-      date.focus();
-      try { date.showPicker(); } catch {}
-    });
-    dueBox.append(pick);
-  }
-  if (task.due_date) {
-    const clear = el("button", "due-clear", "✕");
-    clear.title = "Убрать срок";
-    clear.addEventListener("click", () => patchFromMenu({ due_date: null }));
-    dueBox.append(clear);
-  }
+  const dueBtn = el("button", "btn", task.due_date ? `${describeDue(task.due_date).text} — изменить` : "Задать срок");
+  dueBtn.addEventListener("click", async () => {
+    const value = await pickDue({ title: task.due_date ? "Изменить срок" : "Задать срок", text: task.title,
+                                  current: task.due_date });
+    if (value !== null) patchFromMenu({ due_date: value || null });
+  });
+  dueBox.append(dueBtn);
   line("Срок", dueBox);
 
   // Канбан: колонки доски milestone (текущая подсвечена) и «убрать»; колонки грузятся с сервера
@@ -346,25 +338,29 @@ async function fillBoardRow(task, box) {
   let board;
   try { board = await api(`/milestones/${milestoneId}/board`); } catch { return; }
   if (taskMenuId !== task.id) return;
-  const buttons = board.columns.map((column) => {
-    const on = task.board_column_id === column.id;
-    const b = el("button", on ? "chip-btn on" : "chip-btn", column.title);
-    if (!task.board_column_id && task.children.length && column.role !== "topic") b.title = "Тема встанет в колонку тем";
-    b.addEventListener("click", async () => {
-      if (await takeToBoard(task, column.id) && taskMenuId === task.id) renderTaskMenu();
-    });
-    return b;
-  });
+  // Уже на доске — где стоит и «убрать»; нет — одна кнопка «в темы»
   if (task.board_column_id) {
-    const off = el("button", "due-clear", "✕");
-    off.title = "Убрать с доски";
+    const column = board.columns.find((c) => c.id === task.board_column_id);
+    const off = el("button", "btn", "Вернуть");
+    off.title = "Убрать с доски обратно в список (задача и подзадачи останутся как есть)";
     off.addEventListener("click", async () => {
       await act(() => api(`/tasks/${task.id}/board`, { method: "DELETE" }));
       if (taskMenuId === task.id) renderTaskMenu();
     });
-    buttons.push(off);
+    box.replaceChildren(el("span", "", `в «${column?.title ?? "?"}»`), off);
+    return;
   }
-  box.replaceChildren(...buttons);
+  const topic = board.columns.find((c) => c.role === "topic");
+  if (!topic) {
+    box.replaceChildren(el("span", "task-menu-label", "на доске нет колонки тем"));
+    return;
+  }
+  const add = el("button", "chip-btn", "+ в темы");
+  add.title = task.children.length ? "Задача встанет в «Тему», её подзадачи — в колонку подзадач" : "";
+  add.addEventListener("click", async () => {
+    if (await takeToBoard(task, topic.id) && taskMenuId === task.id) renderTaskMenu();
+  });
+  box.replaceChildren(add);
 }
 
 // Взять задачу на доску в колонку: без срока — спросить срок; ошибку (лимит и т. п.) показать.
@@ -398,7 +394,8 @@ function openTaskMenu(taskId, x, y, actions = []) {
 }
 
 document.addEventListener("pointerdown", (event) => {
-  if (!taskMenu.hidden && !taskMenu.contains(event.target)) closeTaskMenu();
+  // клик по окну поверх меню («Нужен срок», подтверждение) меню не закрывает
+  if (!taskMenu.hidden && !taskMenu.contains(event.target) && !event.target.closest(".dialog-backdrop")) closeTaskMenu();
 }, true);
 window.addEventListener("keydown", (event) => {
   if (event.key === "Escape" && !taskMenu.hidden) {
@@ -729,11 +726,30 @@ function toggleDone(task) {
     } catch (err) {
       if (err.status !== 409) throw err;
       const n = err.data.open_descendants;
-      if (confirm(`Внутри «${task.title}» открытых задач: ${n}. Закрыть всё?`)) {
-        await api(`/tasks/${task.id}/close`, { method: "POST", body: { force: true } });
-      }
+      if (!confirm(`Внутри «${task.title}» открытых задач: ${n}. Закрыть всё?`)) return;
+      await api(`/tasks/${task.id}/close`, { method: "POST", body: { force: true } });
     }
+    showUndo(`«${task.title}» закрыта`, () => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
   });
+}
+
+// Плашка внизу «… закрыта · Вернуть» на 6 с: «Вернуть» открывает задачу снова
+const undoEl = el("div", "undo-toast");
+undoEl.hidden = true;
+document.body.append(undoEl);
+let undoTimer = null;
+
+function showUndo(text, undo) {
+  clearTimeout(undoTimer);
+  const button = el("button", "", "Вернуть");
+  button.addEventListener("click", async () => {
+    undoEl.hidden = true;
+    clearTimeout(undoTimer);
+    await act(undo);
+  });
+  undoEl.replaceChildren(el("span", "", text), button);
+  undoEl.hidden = false;
+  undoTimer = setTimeout(() => { undoEl.hidden = true; }, 6000);
 }
 
 // Плавный уход только что закрытой задачи (1,5 с): если закрытые скрыты — растворяется и схлопывается,

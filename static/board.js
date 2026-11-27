@@ -201,7 +201,13 @@ function finishDrag() {
   }
   placeholder.replaceWith(item);
   item.classList.remove("card-hidden");
-  boardAct(() => api(`/tasks/${card.id}/board`, { method: "POST", body: { column_id: target.column.id, index: target.index } }));
+  const closing = target.column.is_done && card.status === "open";
+  const from = card.board_column_id;
+  boardAct(() => api(`/tasks/${card.id}/board`, { method: "POST", body: { column_id: target.column.id, index: target.index } }))
+    .then(() => {
+      // Закрыл перетаскиванием — можно вернуть: задача откроется и встанет в прежнюю колонку
+      if (closing) showUndo(`«${card.title}» закрыта`, () => api(`/tasks/${card.id}/board`, { method: "POST", body: { column_id: from } }));
+    });
 }
 
 // --- «+ взять задачу»: поиск по открытым задачам milestone без подзадач, которых ещё нет на доске ---
@@ -282,30 +288,54 @@ function openTakeSearch(column, row) {
   input.focus();
 }
 
-// Спросить срок (обязателен для доски): сегодня / завтра / +неделя / дата; Esc — отмена → null
+// Спросить срок (обязателен для доски); Esc — отмена → null
 function askDue(title) {
+  return pickDue({ title: "Нужен срок", text: `Чтобы взять «${title}» на доску, поставь срок.` });
+}
+
+// Окно выбора срока: сегодня / завтра / через 3 дня / через неделю / другая дата; если срок уже есть —
+// ещё «убрать срок». Возвращает дату ГГГГ-ММ-ДД, "" (убрать) или null (отмена: Esc, клик мимо)
+function pickDue({ title, text = "", current = null }) {
   return new Promise((resolve) => {
     const backdrop = el("div", "dialog-backdrop");
     const box = el("div", "dialog");
-    box.append(el("div", "dialog-title", "Нужен срок"), el("div", "dialog-text", `Чтобы взять «${title}» на доску, поставь срок.`));
-    const row = el("div", "task-menu-due due-ask");
+    box.append(el("div", "dialog-title", title));
+    if (text) box.append(el("div", "dialog-text", text));
+    const options = el("div", "due-options");
     const shift = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return isoDate(d); };
     const finish = (value) => { window.removeEventListener("keydown", onKey, true); backdrop.remove(); resolve(value); };
-    [["сегодня", 0], ["завтра", 1], ["+неделя", 7]].forEach(([label, days], i) => {
-      const b = el("button", "chip-btn", label);
-      b.addEventListener("click", () => finish(shift(days)));
-      row.append(b);
+    [["Сегодня", 0], ["Завтра", 1], ["Через 3 дня", 3], ["Через неделю", 7]].forEach(([label, days], i) => {
+      const value = shift(days);
+      const b = el("button", value === current ? "due-option on" : "due-option");
+      // справа — день недели и число, например «пн, 30 нояб.»
+      const [y, m, d] = value.split("-").map(Number);
+      b.append(el("span", "", label), el("span", "due-option-date",
+        new Date(y, m - 1, d).toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "short" })));
+      b.addEventListener("click", () => finish(value));
+      options.append(b);
       if (i === 0) setTimeout(() => b.focus());
     });
+    // Другая дата: поле календаря
+    const other = el("label", "due-option");
+    other.append(el("span", "", "Другая дата"));
     const date = el("input", "due-input");
     date.type = "date";
+    if (current) date.value = current;
     date.addEventListener("change", () => date.value && finish(date.value));
-    row.append(date);
+    other.append(date);
+    options.append(other);
+    box.append(options);
+
     const buttons = el("div", "dialog-buttons");
+    if (current) {
+      const clear = el("button", "btn", "Убрать срок");
+      clear.addEventListener("click", () => finish(""));
+      buttons.append(clear);
+    }
     const cancel = el("button", "btn", "Отмена");
     cancel.addEventListener("click", () => finish(null));
     buttons.append(cancel);
-    box.append(row, buttons);
+    box.append(buttons);
     backdrop.append(box);
     document.body.append(backdrop);
     const onKey = (event) => {
