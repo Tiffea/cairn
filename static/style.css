@@ -83,7 +83,7 @@
 /* Север: карточки на ступень светлее колонок; выбранные плашки — мягкие, без яркой заливки */
 [data-palette="nord"] .card { background: #434c5e; border-color: #4c566a; }
 [data-palette="nord"][data-theme="light"] .card { background: #f3f5f8; border-color: #d8dee9; }
-[data-palette="nord"] .board-tab.on, [data-palette="nord"] .chip-btn.on {
+[data-palette="nord"] .chip-btn.on {
   background: color-mix(in srgb, var(--fill) 16%, transparent); color: var(--text);
   border-color: color-mix(in srgb, var(--fill) 55%, transparent);
 }
@@ -380,13 +380,14 @@ body.hide-done .done.fading { display: block; overflow: hidden; }
 /* Канбан: переключатель milestone и колонки в ряд (прокрутка вбок, если не влезают) */
 #view-board { flex: 1; min-width: 0; padding: 36px 20px 40px; display: flex; flex-direction: column; gap: 16px; }
 body.compact #view-board { padding-top: 64px; }
-.board-tabs { display: flex; flex-wrap: wrap; gap: 6px; }
+/* Переключатель milestone — вкладки (без рамок, выбранная подчёркнута), а не плашки, как у фильтра */
+.board-tabs { display: flex; flex-wrap: wrap; gap: 4px 22px; border-bottom: 1px solid var(--line); }
 .board-tab {
-  padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px;
-  color: var(--muted); text-decoration: none; white-space: nowrap;
+  padding: 6px 0 9px; margin-bottom: -1px; border-bottom: 2px solid transparent;
+  color: var(--muted); text-decoration: none; white-space: nowrap; font-size: 15px; font-weight: 500;
 }
-.board-tab:hover { color: var(--text); border-color: var(--fill); }
-.board-tab.on { color: var(--bg); background: var(--fill); border-color: var(--fill); }
+.board-tab:hover { color: var(--text); }
+.board-tab.on { color: var(--text); font-weight: 600; border-bottom-color: var(--fill); }
 .board { display: flex; align-items: flex-start; gap: 14px; overflow-x: auto; padding-bottom: 12px; }
 .board-col {
   flex: none; width: 272px; display: flex; flex-direction: column; gap: 8px; padding: 10px;
@@ -410,7 +411,6 @@ body.compact #view-board { padding-top: 64px; }
   background: color-mix(in srgb, var(--deep-blue) 30%, var(--panel));
 }
 .board-col.topic-col .col-title { font-size: 15px; }
-.board-col.topic-col .col-title::before { content: "◆ "; color: var(--deep-blue); }
 .card.topic {
   padding: 12px 14px; border: 1px solid color-mix(in srgb, var(--deep-blue) 60%, transparent);
   border-left: 4px solid var(--deep-blue); background: color-mix(in srgb, var(--deep-blue) 22%, var(--bg));
