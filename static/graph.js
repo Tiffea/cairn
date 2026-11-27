@@ -299,7 +299,19 @@ function heightOf(task) {
 function nodeLabel(task, hidden, full = false) {
   let title = task.title;
   if (shortNames && !full && title.length > SHORT_NAME_LENGTH) title = `${title.slice(0, SHORT_NAME_LENGTH).trimEnd()}…`;
-  return hidden ? `${title} (+${hidden})` : title;
+  if (hidden) title = `${title} (+${hidden})`;
+  // «Показать сроки»: второй строкой — сколько осталось (у открытых задач со сроком)
+  if (showDueOnGraph && task.due_date && task.status !== "done") title += `\n${dueInDays(task.due_date)}`;
+  return title;
+}
+
+// Срок всегда в днях: «через 5 дней», «сегодня», «просрочено на 2 дня»
+function dueInDays(iso) {
+  const { days } = describeDue(iso);
+  if (days === 0) return "сегодня";
+  const n = Math.abs(days);
+  const word = `${n} ${plural(n, "день", "дня", "дней")}`;
+  return days > 0 ? `через ${word}` : `просрочено на ${word}`;
 }
 
 // Наведение в режиме «сокращённые»: у узла под мышью — полное название, у остальных — как было
@@ -935,6 +947,17 @@ repulsionInput.addEventListener("input", () => {
   repulsion = Number(repulsionInput.value);
   try { localStorage.setItem("graphRepulsion", repulsion); } catch {}
   applyRepulsion(graphView);
+});
+
+// «Показать сроки» на графе; помнится в браузере
+let showDueOnGraph = false;
+const showDueInput = document.getElementById("graph-show-due");
+try { showDueOnGraph = localStorage.getItem("graphShowDue") === "true"; } catch {}
+showDueInput.checked = showDueOnGraph;
+showDueInput.addEventListener("change", () => {
+  showDueOnGraph = showDueInput.checked;
+  try { localStorage.setItem("graphShowDue", showDueOnGraph); } catch {}
+  refreshGraphs();
 });
 
 // Размер подписей и узлов: ползунки, значения помнятся в браузере и меняются только самим пользователем
