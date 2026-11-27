@@ -45,6 +45,7 @@
       <a class="tab menu-row" href="#/list" data-view="list"><span class="mi">▤</span><span class="label">Список</span><kbd>L</kbd></a>
       <a class="tab menu-row" href="#/graph" data-view="graph"><span class="mi">◉</span><span class="label">Граф</span><kbd>G</kbd></a>
       <a class="tab menu-row" href="#/board" data-view="board"><span class="mi">▥</span><span class="label">Канбан</span><kbd>K</kbd></a>
+      <a class="tab menu-row" href="#/settings" data-view="settings"><span class="mi">⚙</span><span class="label">Настройки</span></a>
     </div>
     <div class="plate plate-history" data-plate="history">
       <div class="plate-title">История</div>
@@ -55,7 +56,6 @@
         <input type="checkbox" id="show-done" checked> Закрытые
       </label>
       <button id="add-task" class="btn for-list">+ Задача</button>
-      <button id="reset-all" class="link-danger" title="Удалить все milestones, задачи, награды и историю баллов">Удалить все данные</button>
     </div>
     <div class="resize-handle" title="Потяни, чтобы изменить ширину"></div>
   </header>
@@ -82,6 +82,21 @@
     <div id="board-filter" class="filter-bar"></div>
     <div id="board" class="board"></div>
   </section>
+
+  <!-- Настройки: опасные и редкие действия отдельно от рабочих экранов -->
+  <main id="view-settings">
+    <h1 class="settings-title">Настройки</h1>
+    <section class="settings-section">
+      <h2>Данные</h2>
+      <div class="settings-row danger-zone">
+        <div>
+          <div class="settings-name">Удалить все данные</div>
+          <div class="settings-text">Все milestones, задачи, награды и история баллов. Вернуть можно только из бэкапа.</div>
+        </div>
+        <button id="reset-all" class="btn btn-danger">Удалить…</button>
+      </div>
+    </section>
+  </main>
 
   <!-- Граф -->
   <section id="view-graph">

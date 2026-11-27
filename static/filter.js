@@ -1,7 +1,7 @@
 // Фильтр задач над списком и канбаном: приоритет, сроки, оценка, мультизадачи, «в канбане».
 // Условия складываются (И). В списке остаются подходящие задачи и путь к ним; на доске — подходящие карточки.
 // Выбор помнится в браузере
-const FILTER_DEFAULT = { priority: false, due: null, points: null, repeat: false, board: false };
+const FILTER_DEFAULT = { text: "", priority: false, due: null, points: null, repeat: false, board: false };
 let taskFilter = loadFilter();
 
 function loadFilter() {
@@ -19,6 +19,9 @@ function filterActive() {
 // Подходит ли задача под все включённые условия
 function filterMatches(task) {
   const f = taskFilter;
+  // Текст: в названии, «когда сделано» и описании (Markdown), без учёта регистра
+  const q = f.text.trim().toLowerCase();
+  if (q && !`${task.title} ${task.done_criteria ?? ""} ${task.description ?? ""}`.toLowerCase().includes(q)) return false;
   if (f.priority && !task.priority) return false;
   if (f.repeat && !task.repeat_target) return false;
   if (f.board && !task.board_column_id) return false;
@@ -65,7 +68,39 @@ function renderFilterBar(container, onBoard) {
     reset.addEventListener("click", () => { taskFilter = { ...FILTER_DEFAULT }; saveFilter(); refreshFilter(); });
     parts.push(reset);
   }
-  container.replaceChildren(...parts);
+  // Поле текста остаётся тем же элементом (иначе при вводе пропадал бы курсор), остальное — заново
+  const text = textInput(container);
+  if (container.firstChild !== text) container.prepend(text);
+  while (text.nextSibling) text.nextSibling.remove();
+  container.append(...parts);
+}
+
+// Поле текста: одно на строку фильтра, не пересоздаётся (иначе пропадал бы курсор при вводе)
+const filterInputs = new Map();
+function textInput(container) {
+  if (!filterInputs.has(container)) {
+    const wrap = el("div", "filter-text");
+    const input = el("input");
+    input.placeholder = "Текст — в названии и описании";
+    input.addEventListener("input", () => {
+      taskFilter.text = input.value;
+      saveFilter();
+      clearTimeout(input.timer);
+      input.timer = setTimeout(refreshFilter, 120);
+    });
+    input.addEventListener("keydown", (event) => {
+      if (event.key === "Escape" && input.value) {
+        event.stopPropagation();
+        input.value = "";
+        input.dispatchEvent(new Event("input"));
+      }
+    });
+    wrap.append(el("span", "filter-icon", "⌕"), input);
+    filterInputs.set(container, { wrap, input });
+  }
+  const { wrap, input } = filterInputs.get(container);
+  if (input.value !== taskFilter.text) input.value = taskFilter.text;
+  return wrap;
 }
 
 // --- Применение ---

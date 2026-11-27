@@ -678,7 +678,7 @@ function route() {
   const graph = location.hash.match(/^#\/graph(?:\/(\d+))?$/);
   const board = location.hash.match(/^#\/board(?:\/(\d+))?$/);
   const list = location.hash.match(/^#\/list\/(\d+)$/);
-  const view = graph ? "graph" : board ? "board" : "list";
+  const view = graph ? "graph" : board ? "board" : location.hash === "#/settings" ? "settings" : "list";
   const focus = list ? Number(list[1]) : null;
   if (view === "list" && focus !== listFocusId) {
     listFocusId = focus;
