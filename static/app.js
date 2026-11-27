@@ -296,9 +296,11 @@ function renderTaskMenu() {
   prio.addEventListener("change", () => patchFromMenu({ priority: prio.checked }));
   line("Приоритет", prio);
 
-  // Срок: одна кнопка — «Задать срок» или текущий срок; варианты открываются в окне
+  // Срок: одна плашка; варианты открываются в окне
   const dueBox = el("div", "task-menu-due");
-  const dueBtn = el("button", "btn", task.due_date ? `${describeDue(task.due_date).text} — изменить` : "Задать срок");
+  // плашка как у «+ в темы»: без срока — «выбрать», со сроком — сам срок («ещё 3 дня»), клик — изменить
+  const dueBtn = el("button", "chip-btn", task.due_date ? describeDue(task.due_date).text : "выбрать");
+  if (task.due_date) dueBtn.title = "Изменить срок";
   dueBtn.addEventListener("click", async () => {
     const value = await pickDue({ title: task.due_date ? "Изменить срок" : "Задать срок", text: task.title,
                                   current: task.due_date });
