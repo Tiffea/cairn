@@ -615,12 +615,10 @@ function applyTheme(theme) {
   renderAll();
 }
 
-// Темы: Сова (по умолчанию), Графит, Бумага, Лес; режим (тёмный/светлый) — отдельно, у каждой темы оба
+// Темы: Сова (по умолчанию) и Север (Nord); режим (тёмный/светлый) — отдельно, у каждой темы оба
 const PALETTES = [
   { id: "owl", name: "Сова", swatch: ["#011627", "#7fdbca"] },
-  { id: "grafit", name: "Графит", swatch: ["#141518", "#e0a64b"] },
-  { id: "bumaga", name: "Бумага", swatch: ["#f5f0e6", "#c0663a"] },
-  { id: "les", name: "Лес", swatch: ["#0f1512", "#8fbf6a"] },
+  { id: "nord", name: "Север", swatch: ["#2e3440", "#88c0d0"] },
 ];
 
 function applyPalette(id) {
