@@ -962,32 +962,22 @@ nodeScaleInput.addEventListener("input", () => {
   refreshGraphs();
 });
 
-// Переключатели формы узлов: «Кольца» и «Прогресс кольцом»; помнятся в браузере
-const ringNodesInput = document.getElementById("graph-rings");
-const progressRingsInput = document.getElementById("graph-progress-rings");
+// Форма узлов — в общих настройках (Настройки → Вид → «Узлы графа»): обычные, кольца, прогресс, оба; помнится
 try { ringNodes = localStorage.getItem("graphRings") === "true"; } catch {}
 try { progressRings = localStorage.getItem("graphProgressRings") === "true"; } catch {}
-ringNodesInput.checked = ringNodes;
-progressRingsInput.checked = progressRings;
-ringNodesInput.addEventListener("change", () => {
-  ringNodes = ringNodesInput.checked;
-  try { localStorage.setItem("graphRings", ringNodes); } catch {}
+const nodeStylePicker = createSegmented(document.getElementById("node-style-picker"), [
+  { value: "dot", label: "Обычные" }, { value: "rings", label: "Кольца" },
+  { value: "progress", label: "Прогресс" }, { value: "both", label: "Оба" }], (value) => {
+  ringNodes = value === "rings" || value === "both";
+  progressRings = value === "progress" || value === "both";
+  try { localStorage.setItem("graphRings", ringNodes); localStorage.setItem("graphProgressRings", progressRings); } catch {}
   refreshGraphs();
 });
-progressRingsInput.addEventListener("change", () => {
-  progressRings = progressRingsInput.checked;
-  try { localStorage.setItem("graphProgressRings", progressRings); } catch {}
-  refreshGraphs();
-});
+nodeStylePicker.set(ringNodes && progressRings ? "both" : ringNodes ? "rings" : progressRings ? "progress" : "dot");
 
-// «Сбросить вид по умолчанию»: текст, узлы, отталкивание, толщина связей, форма узлов — как было изначально
+// «Сбросить вид по умолчанию»: текст, узлы, отталкивание, толщина связей — как было изначально
 document.getElementById("graph-view-reset").addEventListener("click", () => {
   ({ labelScale, nodeScale, repulsion, edgeWidth } = GRAPH_DEFAULTS);
-  ringNodes = progressRings = false;
-  ringNodesInput.checked = progressRingsInput.checked = false;
-  for (const key of ["graphRings", "graphProgressRings"]) {
-    try { localStorage.removeItem(key); } catch {}
-  }
   labelScaleInput.value = labelScale;
   nodeScaleInput.value = nodeScale;
   repulsionInput.value = repulsion;

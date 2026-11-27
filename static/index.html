@@ -114,6 +114,13 @@
       </div>
       <div class="settings-row">
         <div>
+          <div class="settings-name">Узлы графа</div>
+          <div class="settings-text">Кольца — открытые задачи полыми кольцами, выполненные заливкой. Прогресс — дуга процента вокруг веток.</div>
+        </div>
+        <div id="node-style-picker"></div>
+      </div>
+      <div class="settings-row">
+        <div>
           <div class="settings-name">Размер текста</div>
           <div class="settings-text">Панель, список, канбан, материалы, редактор. Граф масштабируется колесом.</div>
         </div>
@@ -172,14 +179,6 @@
         <label class="setting" title="Длинные названия обрезаются; полное — при наведении на узел">
           <span>Кратко</span>
           <input type="checkbox" class="switch" id="graph-short-names">
-        </label>
-        <label class="setting" title="Открытые задачи — полые кольца, выполненные — заливка">
-          <span>Кольца</span>
-          <input type="checkbox" class="switch" id="graph-rings">
-        </label>
-        <label class="setting" title="У веток — дуга процента выполнения вокруг узла">
-          <span>Прогресс кольцом</span>
-          <input type="checkbox" class="switch" id="graph-progress-rings">
         </label>
         <label class="setting" title="Размер подписей у узлов">
           <span>Размер текста</span>

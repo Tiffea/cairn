@@ -560,6 +560,14 @@ body.filtering .sub-input.persistent { display: none; }
 .settings-section + .settings-section { margin-top: 24px; }
 .settings-section .settings-row + .settings-row { margin-top: 8px; }
 .settings-buttons { display: flex; gap: 8px; flex: none; }
+/* Переключатели в настройках не сжимаются — подписи целиком в одну строку */
+.settings-row .segmented { flex: none; }
+.settings-row .segmented button { white-space: nowrap; padding: 6px 12px; }
+.settings-row > div:first-child { min-width: 0; }
+@media (max-width: 520px) {
+  .settings-row .segmented { max-width: 100%; }
+  .settings-row .segmented button { padding: 6px 8px; font-size: 13px; }
+}
 .settings-row .btn { flex: none; text-decoration: none; color: var(--text); font-size: 14px; padding: 6px 14px; cursor: pointer; }
 
 /* Настройки */
