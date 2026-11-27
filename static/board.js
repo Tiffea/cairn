@@ -63,6 +63,8 @@ function renderColumn(column) {
   const head = el("div", "col-head");
   head.append(el("span", "col-title", column.title));
   if (column.is_done) head.append(el("span", "col-done-mark", "✓"));
+  const roleNames = { topic: "темы", children: "подзадачи тем" };
+  if (column.role) head.append(el("span", "col-role", roleNames[column.role]));
   const count = el("span", full ? "col-count full" : "col-count",
     column.wip_limit ? `${column.count}/${column.wip_limit}` : String(column.count));
   count.title = column.wip_limit ? "Задач / лимит" : "Задач";
@@ -87,6 +89,10 @@ function renderCard(card) {
   item.append(title);
   if (card.path.length) item.append(el("div", "card-path", card.path.join(" › ")));
   const meta = el("div", "card-meta");
+  if (card.children) {
+    item.classList.add("topic");
+    meta.append(el("span", "card-repeat", `подзадачи ${card.children_done}/${card.children}`));
+  }
   if (card.due_date) meta.append(renderDue(card));
   if (card.repeat_target) meta.append(el("span", "card-repeat", `${Math.min(card.repeat_done, card.repeat_target)}/${card.repeat_target}`));
   meta.append(el("span", "card-sp", `${card.actual_points ?? card.story_points}`));
@@ -97,6 +103,10 @@ function renderCard(card) {
     if (found) openEditor(found.task);
   });
   item.addEventListener("pointerdown", (event) => startCardDrag(event, item, card));
+  item.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    openTaskMenu(card.id, event.clientX, event.clientY);
+  });
   return item;
 }
 
@@ -200,19 +210,23 @@ function renderTakeRow(column, full) {
   return row;
 }
 
+// Кого можно взять: задачи milestone без внуков, которых нет на доске; закрытые тоже (возьмёшь — откроется).
+// Порядок: открытые со сроком, открытые, закрытые
 function boardCandidates(query) {
   const tree = currentTrees.find((t) => t.id === boardMilestoneId);
   const result = [];
   const walk = (task, path) => {
-    if (!task.children.length && task.status === "open" && task.board_column_id === null && path.length) {
+    const noGrandchildren = !task.children.some((child) => child.children.length);
+    if (path.length && noGrandchildren && task.board_column_id === null) {
       result.push({ task, path: path.slice(1).join(" › ") });
     }
     task.children.forEach((child) => walk(child, [...path, task.title]));
   };
   if (tree) walk(tree, []);
   const q = query.trim().toLowerCase();
+  const rank = ({ task }) => (task.status === "done" ? 2 : task.due_date ? 0 : 1);
   return result.filter(({ task, path }) => `${task.title} ${path}`.toLowerCase().includes(q))
-    .sort((a, b) => Number(Boolean(b.task.due_date)) - Number(Boolean(a.task.due_date))).slice(0, 30);
+    .sort((a, b) => rank(a) - rank(b)).slice(0, 30);
 }
 
 function openTakeSearch(column, row) {
@@ -228,7 +242,11 @@ function openTakeSearch(column, row) {
     list.replaceChildren(...items.map(({ task, path }, i) => {
       const li = el("li", i === index ? "selected" : "");
       li.append(el("span", "", task.title));
-      const sub = el("span", "path", [path, task.due_date ? `срок: ${describeDue(task.due_date).text}` : "без срока"].filter(Boolean).join(" · "));
+      const notes = [path, task.due_date ? `срок: ${describeDue(task.due_date).text}` : "без срока"];
+      if (task.children.length) notes.push(`тема, подзадач: ${task.children.length}`);
+      if (task.status === "done") notes.push("закрыта — откроется");
+      const sub = el("span", "path", notes.filter(Boolean).join(" · "));
+      if (task.status === "done") li.classList.add("take-done");
       li.append(sub);
       li.addEventListener("mousedown", (event) => { event.preventDefault(); take(task); });
       return li;
@@ -237,13 +255,8 @@ function openTakeSearch(column, row) {
   };
   const close = () => { row.replaceWith(renderTakeRow(column, false)); };
   const take = async (task) => {
-    let due = task.due_date;
-    if (!due) {
-      due = await askDue(task.title);
-      if (!due) return input.focus();
-      await api(`/tasks/${task.id}`, { method: "PATCH", body: { due_date: due } });
-    }
-    await boardAct(() => api(`/tasks/${task.id}/board`, { method: "POST", body: { column_id: column.id } }));
+    if (!(await takeToBoard(task, column.id))) return input.isConnected && input.focus();
+    await loadBoard();
   };
   input.addEventListener("input", () => { index = 0; render(); });
   input.addEventListener("keydown", (event) => {
@@ -353,6 +366,13 @@ function openColumnMenu(column, anchor, focusTitle = false) {
   done.title = "Задача в этой колонке считается выполненной";
   done.addEventListener("change", () => save({ is_done: done.checked }));
   line("Выполненные", done);
+
+  const role = createSegmented(el("span"), [
+    { value: null, label: "обычная" }, { value: "topic", label: "темы" }, { value: "children", label: "подзадачи" }],
+    (value) => save({ role: value }));
+  role.set(column.role ?? null);
+  role.element.title = "Взятая задача с подзадачами встаёт в колонку тем, её подзадачи — в колонку подзадач";
+  line("Роль", role.element);
 
   const ids = boardData.columns.map((c) => c.id);
   const at = ids.indexOf(column.id);

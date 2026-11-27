@@ -314,7 +314,65 @@ function renderTaskMenu() {
     dueBox.append(clear);
   }
   line("Срок", dueBox);
+
+  // Канбан: колонки доски milestone (текущая подсвечена) и «убрать»; колонки грузятся с сервера
+  if (found.depth > 0) {
+    const boardBox = el("div", "task-menu-due");
+    boardBox.append(el("span", "task-menu-label", "…"));
+    line("Канбан", boardBox);
+    fillBoardRow(task, boardBox);
+  }
   taskMenu.replaceChildren(...rows);
+}
+
+// Строка «Канбан» в меню задачи: кнопки колонок; тему (задачу с подзадачами) нельзя, если есть внуки
+async function fillBoardRow(task, box) {
+  if (task.children.some((child) => child.children.length)) {
+    box.replaceChildren(el("span", "task-menu-label", "нельзя: у подзадач есть свои подзадачи"));
+    return;
+  }
+  const milestoneId = findPath(currentTrees, task.id)[0].id;
+  let board;
+  try { board = await api(`/milestones/${milestoneId}/board`); } catch { return; }
+  if (taskMenuId !== task.id) return;
+  const buttons = board.columns.map((column) => {
+    const on = task.board_column_id === column.id;
+    const b = el("button", on ? "chip-btn on" : "chip-btn", column.title);
+    if (!task.board_column_id && task.children.length && column.role !== "topic") b.title = "Тема встанет в колонку тем";
+    b.addEventListener("click", async () => {
+      if (await takeToBoard(task, column.id) && taskMenuId === task.id) renderTaskMenu();
+    });
+    return b;
+  });
+  if (task.board_column_id) {
+    const off = el("button", "due-clear", "✕");
+    off.title = "Убрать с доски";
+    off.addEventListener("click", async () => {
+      await act(() => api(`/tasks/${task.id}/board`, { method: "DELETE" }));
+      if (taskMenuId === task.id) renderTaskMenu();
+    });
+    buttons.push(off);
+  }
+  box.replaceChildren(...buttons);
+}
+
+// Взять задачу на доску в колонку: без срока — спросить срок; ошибку (лимит и т. п.) показать.
+// Возвращает true, если получилось
+async function takeToBoard(task, columnId) {
+  try {
+    if (!task.due_date) {
+      const due = await askDue(task.title);
+      if (!due) return false;
+      await api(`/tasks/${task.id}`, { method: "PATCH", body: { due_date: due } });
+    }
+    await api(`/tasks/${task.id}/board`, { method: "POST", body: { column_id: columnId } });
+    return true;
+  } catch (err) {
+    alert(err.message);
+    return false;
+  } finally {
+    await loadTree();
+  }
 }
 
 function openTaskMenu(taskId, x, y) {

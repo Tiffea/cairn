@@ -16,7 +16,7 @@ server = MCPServer(
         "Вес задачи — оценка 1–5 (по умолчанию 1); процент считается по закрытым листьям. "
         "Закрытие листа кладёт его вес в копилку milestone, на неё покупаются награды. "
         "У каждого milestone есть канбан-доска: колонки с лимитами, на доску берутся только задачи без подзадач "
-        "и только со сроком; колонка «выполненные» закрывает задачу. "
+        "и только со сроком; задача с подзадачами (без внуков) встаёт в колонку тем, её подзадачи — в колонку подзадач; колонка «выполненные» закрывает задачу. "
         "Прежде чем добавлять или закрывать задачи, посмотри дерево (get_tree) или найди задачу (find_tasks), "
         "чтобы взять правильный id."
     ),
@@ -249,7 +249,8 @@ def get_board(milestone_id: int) -> str:
     lines = [f"Доска «{board['milestone']['title']}»:"]
     for c in board["columns"]:
         limit = f"{c['count']}/{c['wip_limit']}" if c["wip_limit"] else str(c["count"])
-        lines.append(f"## {c['title']} (колонка id {c['id']}, задач {limit}{', выполненные' if c['is_done'] else ''})")
+        role = {"topic": ", колонка тем", "children": ", колонка подзадач тем"}.get(c["role"], "")
+        lines.append(f"## {c['title']} (колонка id {c['id']}, задач {limit}{', выполненные' if c['is_done'] else ''}{role})")
         for t in c["tasks"]:
             path = " › ".join(t["path"])
             lines.append(f"- {t['title']} (id {t['id']}, срок {t['due_date']}{'; ' + path if path else ''})")
@@ -259,8 +260,9 @@ def get_board(milestone_id: int) -> str:
 @server.tool()
 def board_put(task_id: int, column_id: int, index: int | None = None, due_date: str | None = None) -> str:
     """Поставить задачу на доску или переставить в другую колонку. index — место в колонке (0 — наверх,
-    без него — в конец). Нужна задача без подзадач со сроком: если срока нет, передай due_date (ГГГГ-ММ-ДД).
-    В колонку «выполненные» — задача закрывается; из неё обратно — открывается."""
+    без него — в конец). Брать можно задачу без внуков и со сроком: если срока нет, передай due_date (ГГГГ-ММ-ДД).
+    Задача с подзадачами (тема) встаёт в колонку тем, её подзадачи — в колонку подзадач (без срока берут срок темы).
+    Закрытую задачу можно взять — она откроется. В колонку «выполненные» — ветка закрывается."""
     if due_date:
         ok(*call("PATCH", f"/tasks/{task_id}", {"due_date": due_date}))
     body = {"column_id": column_id} | ({"index": index} if index is not None else {})
@@ -287,9 +289,12 @@ def board_column_add(milestone_id: int, title: str, wip_limit: int | None = None
 
 @server.tool()
 def board_column_update(column_id: int, title: str | None = None, wip_limit: int | None = None,
-                        is_done: bool | None = None) -> str:
-    """Изменить колонку: название, лимит (0 — убрать лимит), колонка выполненных."""
+                        is_done: bool | None = None, role: str | None = None) -> str:
+    """Изменить колонку: название, лимит (0 — убрать лимит), колонка выполненных, роль: "topic" — колонка тем,
+    "children" — колонка подзадач тем, "none" — без роли (у доски каждая роль — у одной колонки)."""
     body = {}
+    if role is not None:
+        body["role"] = None if role == "none" else role
     if title is not None:
         body["title"] = title
     if wip_limit is not None:

@@ -77,6 +77,14 @@ async function ensureNetwork(view) {
   view.network.on("doubleClick", (params) => {
     if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
   });
+  // Правый клик по узлу — меню задачи (оценка, приоритет, срок, канбан)
+  view.network.on("oncontext", (params) => {
+    params.event.preventDefault();
+    const id = view.network.getNodeAt(params.pointer.DOM);
+    if (id === undefined) return;
+    const rect = view.el.getBoundingClientRect();
+    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y);
+  });
   view.network.on("dragStart", closeGraphMenu);
   view.network.on("zoom", closeGraphMenu);
   view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
