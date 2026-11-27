@@ -89,6 +89,37 @@ function resolveParent(parsed) {
   return focus ?? null;
 }
 
+// Умный синтаксис при переименовании уже созданной задачи: из текста берутся название и свойства.
+// Возвращает поля для PATCH, куда перенести (undefined — никуда, null — в корень) и что распознано словами
+function smartRename(task, text) {
+  const parsed = parseQuick(text);
+  const fields = {};
+  const notes = [];
+  if (parsed.title && parsed.title !== task.title) fields.title = parsed.title;
+  if (parsed.priority) { fields.priority = true; notes.push("приоритет"); }
+  if (parsed.points !== null && !task.children.length) { fields.story_points = parsed.points; notes.push(`оценка ${parsed.points}`); }
+  if (parsed.repeat && !task.children.length) { fields.repeat_target = parsed.repeat; notes.push(`×${parsed.repeat}`); }
+  if (parsed.due) { fields.due_date = parsed.due; notes.push(`срок ${describeDue(parsed.due).text}`); }
+  if (parsed.criteria) { fields.done_criteria = parsed.criteria; notes.push("когда сделано"); }
+  let moveTo;
+  if (parsed.milestone && task.parent_id !== null) { moveTo = null; notes.push("теперь milestone"); }
+  else if (parsed.parentQuery) {
+    const own = subtreeIds(task);
+    const parent = findParents(parsed.parentQuery).find((t) => !own.has(t.id));
+    if (parent && parent.id !== task.parent_id) { moveTo = parent.id; notes.push(`в: ${parent.title}`); }
+    else if (!parent) notes.push(`«${parsed.parentQuery}» не найдено`);
+  }
+  return { fields, moveTo, title: parsed.title || task.title, notes };
+}
+
+// Применить умное переименование: сохранить поля, при необходимости перенести; вернуть что распознано
+async function applySmartRename(task, text) {
+  const { fields, moveTo, notes } = smartRename(task, text);
+  if (Object.keys(fields).length) await api(`/tasks/${task.id}`, { method: "PATCH", body: fields });
+  if (moveTo !== undefined) await api(`/tasks/${task.id}/move`, { method: "POST", body: { parent_id: moveTo } });
+  return notes;
+}
+
 // «Таблетки» под строкой: что распознано; пустая строка — подсказка по синтаксису
 function renderChips() {
   const text = quickAddEl.elements.title.value;

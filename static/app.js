@@ -203,9 +203,9 @@ function startRename(task, title) {
     finished = true;
     const value = input.value.trim();
     if (!save || !value || value === task.title) { input.replaceWith(title); return; }
-    title.textContent = value;
+    title.textContent = smartRename(task, value).title;
     input.replaceWith(title);
-    act(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { title: value } }));
+    act(() => applySmartRename(task, value));
   };
   input.addEventListener("keydown", (event) => {
     if (event.key === "Enter") { event.preventDefault(); finish(true); }

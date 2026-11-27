@@ -134,11 +134,30 @@ async function closeEditor() {
   await loadTree();
 }
 
-// Название: сохранить при выходе из поля или Enter; пустое — вернуть старое
-titleInput.addEventListener("change", () => {
-  const title = titleInput.value.trim();
-  if (!title) { titleInput.value = editorTask.title; return; }
-  scheduleSave({ title });
+// Название: сохранить при выходе из поля или Enter; пустое — вернуть старое.
+// Понимает умный синтаксис: ! приоритет, *3 оценка, x5 повторов, @5.12 срок, :: когда сделано, #родитель, ^ milestone
+titleInput.addEventListener("change", async () => {
+  const text = titleInput.value.trim();
+  if (!text) { titleInput.value = editorTask.title; return; }
+  await flushSave();
+  setStatus("Сохранение…");
+  try {
+    const notes = await applySmartRename(editorTask, text);
+    await loadTree();
+    const fresh = findTask(currentTrees, editorTask.id).task;
+    editorTask = fresh;
+    titleInput.value = fresh.title;
+    criteriaInput.value = fresh.done_criteria || "";
+    fitCriteria();
+    priorityInput.checked = Boolean(fresh.priority);
+    spPicker.set(fresh.story_points);
+    repeatInput.value = fresh.repeat_target ?? "";
+    dueInput.value = fresh.due_date ?? "";
+    renderLocation();
+    setStatus(notes.length ? `Сохранено: ${notes.join(", ")}` : "Сохранено");
+  } catch (err) {
+    setStatus(`Ошибка: ${err.message}`);
+  }
 });
 titleInput.addEventListener("keydown", (event) => {
   if (event.key === "Enter") titleInput.blur();
