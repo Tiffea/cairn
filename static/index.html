@@ -181,10 +181,6 @@
       <!-- Узлы: форма, размер и подписи -->
       <section class="panel-section">
         <div class="plate-title">Узлы</div>
-        <div class="setting stacked" title="Кольца — открытые задачи полыми кольцами, выполненные заливкой; Прогресс — дуга процента вокруг веток">
-          <span>Форма</span>
-          <div id="node-style-picker"></div>
-        </div>
         <label class="setting" title="Размер кружков">
           <span>Размер узлов</span>
           <input type="range" id="graph-node-scale" min="0.5" max="2.5" step="0.1">
@@ -196,6 +192,10 @@
         <label class="setting" title="Длинные названия обрезаются; полное — при наведении на узел">
           <span>Кратко</span>
           <input type="checkbox" class="switch" id="graph-short-names">
+        </label>
+        <label class="setting" title="У веток вокруг узла — дуга процента выполнения">
+          <span>Прогресс</span>
+          <input type="checkbox" class="switch" id="graph-progress">
         </label>
         <label class="setting" title="Под названием — сколько осталось до срока: «через 5 дней»">
           <span>Показать сроки</span>

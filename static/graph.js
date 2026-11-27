@@ -342,7 +342,7 @@ function collapsedCount(task) {
 function toVisNode({ task, depth, maxW }) {
   const look = nodeLook(task, depth, maxW);
   const hidden = graphCollapsed.has(task.id) ? countNodes(task) - 1 : 0;
-  const custom = ringNodes || progressRings;
+  const custom = progressRings;
   return {
     id: task.id,
     label: heightOf(task) < labelLevels ? nodeLabel(task, hidden) : "",
@@ -354,9 +354,8 @@ function toVisNode({ task, depth, maxW }) {
   };
 }
 
-// Свой рисунок узла (настройки «Кольца» и «Прогресс кольцом»): открытая задача — полое кольцо, закрытая — заливка;
-// у веток — дуга процента вокруг. Цвет и размер берутся из стиля узла, поэтому подсветка и вспышки работают как раньше
-let ringNodes = false;
+// Свой рисунок узла (тумблер «Прогресс»): точка, а у веток вокруг — дуга процента выполнения.
+// Цвет и размер берутся из стиля узла, поэтому подсветка и вспышки работают как у обычных точек
 let progressRings = false;
 let renderColors = {};
 function cacheRenderColors() {
@@ -365,24 +364,14 @@ function cacheRenderColors() {
 // Одна функция на все узлы: задачу и настройки читает в момент отрисовки (vis не всегда заменяет функцию узла)
 function drawCustomNode({ ctx, id, x, y, style, label }) {
   const task = graphView.tasks.get(id);
-  const hollow = ringNodes && task?.status !== "done";
   const pct = progressRings && task?.children.length ? (task.percent ?? 0) / 100 : null;
   const r = Math.max(0.5, style.size);
-  const ringWidth = Math.min(r, Math.max(2, r * 0.26));
   return {
     drawNode() {
       ctx.beginPath();
-      ctx.arc(x, y, hollow ? Math.max(0.5, r - ringWidth / 2) : r, 0, 2 * Math.PI);
-      if (hollow) {
-        ctx.fillStyle = renderColors.bg;
-        ctx.fill();
-        ctx.lineWidth = ringWidth;
-        ctx.strokeStyle = style.color;
-        ctx.stroke();
-      } else {
-        ctx.fillStyle = style.color;
-        ctx.fill();
-      }
+      ctx.arc(x, y, r, 0, 2 * Math.PI);
+      ctx.fillStyle = style.color;
+      ctx.fill();
       if (pct !== null) {
         const track = Math.max(2.5, r * 0.22);
         const radius = r + track + 1.5;
@@ -991,18 +980,16 @@ nodeScaleInput.addEventListener("input", () => {
   refreshGraphs();
 });
 
-// Форма узлов — в панели графа (⚙ → Узлы → «Форма»): обычные, кольца, прогресс, оба; помнится
-try { ringNodes = localStorage.getItem("graphRings") === "true"; } catch {}
+// Тумблер «Прогресс» (⚙ → Узлы): дуга процента вокруг веток; помнится
+const progressInput = document.getElementById("graph-progress");
 try { progressRings = localStorage.getItem("graphProgressRings") === "true"; } catch {}
-const nodeStylePicker = createSegmented(document.getElementById("node-style-picker"), [
-  { value: "dot", label: "Точки" }, { value: "rings", label: "Кольца" },
-  { value: "progress", label: "Прогресс" }, { value: "both", label: "Оба" }], (value) => {
-  ringNodes = value === "rings" || value === "both";
-  progressRings = value === "progress" || value === "both";
-  try { localStorage.setItem("graphRings", ringNodes); localStorage.setItem("graphProgressRings", progressRings); } catch {}
+try { localStorage.removeItem("graphRings"); } catch {}
+progressInput.checked = progressRings;
+progressInput.addEventListener("change", () => {
+  progressRings = progressInput.checked;
+  try { localStorage.setItem("graphProgressRings", progressRings); } catch {}
   refreshGraphs();
 });
-nodeStylePicker.set(ringNodes && progressRings ? "both" : ringNodes ? "rings" : progressRings ? "progress" : "dot");
 
 // «Сбросить вид по умолчанию»: текст, узлы, отталкивание, толщина связей — как было изначально
 document.getElementById("graph-view-reset").addEventListener("click", () => {
