@@ -324,6 +324,20 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   titleCell.addEventListener("dblclick", (event) => {
     if (event.target === titleCell) startRename(task, title);
   });
+  // На телефоне — долгое нажатие на то же место (палец не сдвинулся больше чем на 10 px)
+  let pressTimer = null;
+  let pressStart = null;
+  const cancelPress = () => { clearTimeout(pressTimer); pressTimer = null; };
+  titleCell.addEventListener("pointerdown", (event) => {
+    if (event.pointerType !== "touch" || event.target !== titleCell) return;
+    pressStart = { x: event.clientX, y: event.clientY };
+    pressTimer = setTimeout(() => { pressTimer = null; startRename(task, title); }, 550);
+  });
+  titleCell.addEventListener("pointermove", (event) => {
+    if (pressTimer && Math.hypot(event.clientX - pressStart.x, event.clientY - pressStart.y) > 10) cancelPress();
+  });
+  titleCell.addEventListener("pointerup", cancelPress);
+  titleCell.addEventListener("pointercancel", cancelPress);
   // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
   const percent = el("span", "percent",
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));

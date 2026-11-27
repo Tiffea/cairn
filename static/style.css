@@ -575,6 +575,7 @@ body.sidebar .graph-panel { top: 16px; }
 
 /* Значок копилки у milestone в списке */
 .title-cell { display: flex; align-items: center; gap: 10px; min-width: 0; align-self: stretch; }
+@media (hover: none) { .title-cell { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; } }
 /* Поле переименования на месте названия */
 .rename-input {
   flex: 1; min-width: 0; font: inherit; color: var(--text); padding: 1px 6px; margin-left: -7px;
