@@ -40,6 +40,141 @@
   color-scheme: light;
 }
 
+/* Темы оформления: у каждой тёмный и светлый режим (data-palette + data-theme); без data-palette — Сова */
+/* Графит — нейтральный серый, янтарный акцент */
+:root[data-palette="grafit"] {
+  --bg: #141518;
+  --panel: #1c1d21;
+  --text: #e6e6e8;
+  --muted: #8b8d94;
+  --line: #2a2c31;
+  --bar: #2a2c31;
+  --edge: #34363c;
+  --fill: #e0a64b;
+  --danger: #ef5350;
+  --stone: #a3a5ab;
+  --node: #7d8088;
+  --moss: #9cc46a;
+  --done: #5d7a3c;
+  --priority: #e07b4f;
+  --soft-red: #e57373;
+  --deep-blue: #7aa2f7;
+  color-scheme: dark;
+}
+:root[data-palette="grafit"][data-theme="light"] {
+  --bg: #f7f7f8;
+  --panel: #eeeef0;
+  --text: #1f2024;
+  --muted: #6b6e76;
+  --line: #dcdde1;
+  --bar: #e4e5e8;
+  --edge: #cfd1d6;
+  --fill: #b97a1c;
+  --danger: #d93a37;
+  --stone: #8f929a;
+  --node: #a5a8af;
+  --moss: #4f7f22;
+  --done: #3d6420;
+  --priority: #c0582c;
+  --soft-red: #d0524f;
+  --deep-blue: #2f5fc4;
+  color-scheme: light;
+}
+/* Бумага — тёплая, терракотовый акцент, заголовки с засечками */
+:root[data-palette="bumaga"] {
+  --bg: #1d1915;
+  --panel: #26211b;
+  --text: #ece3d4;
+  --muted: #a3967f;
+  --line: #3a3229;
+  --bar: #3a3229;
+  --edge: #4a4034;
+  --fill: #d98a5f;
+  --danger: #ef5350;
+  --stone: #b3a68f;
+  --node: #8a7c68;
+  --moss: #a3c26a;
+  --done: #6d8a45;
+  --priority: #e08a55;
+  --soft-red: #e0817a;
+  --deep-blue: #8fb0e8;
+  color-scheme: dark;
+}
+:root[data-palette="bumaga"][data-theme="light"] {
+  --bg: #f5f0e6;
+  --panel: #ece5d6;
+  --text: #2f2a24;
+  --muted: #857a6b;
+  --line: #ddd3c1;
+  --bar: #e2d8c6;
+  --edge: #cfc4b0;
+  --fill: #c0663a;
+  --danger: #c43c39;
+  --stone: #9a8e7c;
+  --node: #a89a85;
+  --moss: #6b8e3a;
+  --done: #4f6b2c;
+  --priority: #b5532a;
+  --soft-red: #c9524f;
+  --deep-blue: #3a5fa8;
+  color-scheme: light;
+}
+/* Лес — зелёный, мох и камень */
+:root[data-palette="les"] {
+  --bg: #0f1512;
+  --panel: #16201b;
+  --text: #dfe6dc;
+  --muted: #8a9a8d;
+  --line: #24322b;
+  --bar: #24322b;
+  --edge: #2f4037;
+  --fill: #8fbf6a;
+  --danger: #ef5350;
+  --stone: #a7b3a3;
+  --node: #6f8576;
+  --moss: #b6d47a;
+  --done: #5d7f45;
+  --priority: #d99a4b;
+  --soft-red: #e08a7a;
+  --deep-blue: #7fb3c9;
+  color-scheme: dark;
+}
+:root[data-palette="les"][data-theme="light"] {
+  --bg: #eef2ec;
+  --panel: #e2e9df;
+  --text: #1f2a22;
+  --muted: #5f7064;
+  --line: #cfd9cb;
+  --bar: #d6dfd2;
+  --edge: #c2cdbd;
+  --fill: #4f7a2e;
+  --danger: #c43c39;
+  --stone: #7f8f82;
+  --node: #9aab9d;
+  --moss: #4f7a2e;
+  --done: #3a5a22;
+  --priority: #b8692a;
+  --soft-red: #c4554f;
+  --deep-blue: #2f6a86;
+  color-scheme: light;
+}
+/* Графит: строже — меньше скруглений, тонкие шкалы */
+[data-palette="grafit"] .plate, [data-palette="grafit"] .board-col, [data-palette="grafit"] .task-menu,
+[data-palette="grafit"] .dialog { border-radius: 8px; }
+[data-palette="grafit"] .card { border-radius: 6px; }
+[data-palette="grafit"] .bar:not(.bar-checklist) { height: 4px; border-radius: 2px; }
+/* Бумага: заголовки с засечками, карточки как листки */
+[data-palette="bumaga"] .level-0 > .row .title, [data-palette="bumaga"] .settings-title,
+[data-palette="bumaga"] .dialog-title, [data-palette="bumaga"] .col-title,
+[data-palette="bumaga"] .task-menu-title { font-family: "Iowan Old Style", Georgia, serif; }
+[data-palette="bumaga"] .level-0 > .row .title { font-size: 19px; }
+[data-palette="bumaga"][data-theme="light"] .card { background: #fbf8f2; box-shadow: 0 1px 0 #ddd3c1; }
+/* Лес: шкалы толще; выбранная плашка — мягкая, а не залитая ярко-зелёным */
+[data-palette="les"] .bar:not(.bar-checklist) { height: 7px; border-radius: 4px; }
+[data-palette="les"] .board-tab.on, [data-palette="les"] .chip-btn.on {
+  background: color-mix(in srgb, var(--fill) 18%, transparent); color: var(--text); border-color: color-mix(in srgb, var(--fill) 60%, transparent);
+}
+
 * { box-sizing: border-box; }
 
 body {
@@ -452,6 +587,18 @@ body.dragging-card { cursor: grabbing; user-select: none; }
 body.filtering .node.collapsed > .children { display: block; }
 body.filtering .sub-input.persistent { display: none; }
 #view-board .filter-bar { margin-bottom: 0; }
+
+/* Настройки → Вид */
+.palette-picker { display: flex; flex-wrap: wrap; gap: 8px; }
+.palette-btn {
+  display: flex; align-items: center; gap: 8px; padding: 6px 12px 6px 6px; border: 1px solid var(--line);
+  border-radius: 999px; background: var(--bg); cursor: pointer; font-size: 13px;
+}
+.palette-btn:hover { border-color: var(--fill); }
+.palette-btn.on { border-color: var(--fill); box-shadow: 0 0 0 1px var(--fill) inset; }
+.palette-swatch { width: 22px; height: 22px; border-radius: 50%; border: 1px solid var(--line); }
+.settings-section + .settings-section { margin-top: 24px; }
+.settings-section .settings-row + .settings-row { margin-top: 8px; }
 
 /* Настройки */
 .settings-title { font-size: 22px; margin: 0 0 20px; }

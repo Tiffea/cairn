@@ -615,6 +615,39 @@ function applyTheme(theme) {
   renderAll();
 }
 
+// Темы: Сова (по умолчанию), Графит, Бумага, Лес; режим (тёмный/светлый) — отдельно, у каждой темы оба
+const PALETTES = [
+  { id: "owl", name: "Сова", swatch: ["#011627", "#7fdbca"] },
+  { id: "grafit", name: "Графит", swatch: ["#141518", "#e0a64b"] },
+  { id: "bumaga", name: "Бумага", swatch: ["#f5f0e6", "#c0663a"] },
+  { id: "les", name: "Лес", swatch: ["#0f1512", "#8fbf6a"] },
+];
+
+function applyPalette(id) {
+  if (id === "owl") delete document.documentElement.dataset.palette;
+  else document.documentElement.dataset.palette = id;
+  try { localStorage.setItem("palette", id); } catch {}
+  applyTheme(document.documentElement.dataset.theme || "dark");
+}
+
+// Настройки → Вид: плашки тем с образцом цвета и переключатель режима
+function renderAppearance() {
+  const current = document.documentElement.dataset.palette || "owl";
+  document.getElementById("palette-picker").replaceChildren(...PALETTES.map((p) => {
+    const b = el("button", p.id === current ? "palette-btn on" : "palette-btn");
+    const swatch = el("span", "palette-swatch");
+    swatch.style.background = `linear-gradient(135deg, ${p.swatch[0]} 55%, ${p.swatch[1]} 55%)`;
+    b.append(swatch, el("span", "", p.name));
+    b.addEventListener("click", () => { applyPalette(p.id); renderAppearance(); });
+    return b;
+  }));
+  const mode = createSegmented(el("span"), [{ value: "dark", label: "Тёмный" }, { value: "light", label: "Светлый" }],
+    (value) => { try { localStorage.setItem("theme", value); } catch {} applyTheme(value); });
+  mode.set(document.documentElement.dataset.theme || "dark");
+  document.getElementById("mode-picker").replaceChildren(mode.element);
+}
+themeListeners.push(() => { if (document.getElementById("palette-picker")) renderAppearance(); });
+
 // Раскладка: панель закреплена слева (sidebar) или скрыта — компактный режим (compact).
 // На телефоне — всегда компактный, панель выдвигается поверх страницы. Выбор помнится; граф пересчитывает размер холста.
 const phoneQuery = matchMedia("(max-width: 700px)");

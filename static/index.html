@@ -6,10 +6,12 @@
   <title>Cairn</title>
   <link rel="stylesheet" href="/static/style.css">
   <script>
-    // Тема до отрисовки, чтобы не мигало: сохранённая или системная
+    // Тема и режим до отрисовки, чтобы не мигало: сохранённые или системный режим
     try {
       document.documentElement.dataset.theme = localStorage.getItem("theme")
         || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      const palette = localStorage.getItem("palette");
+      if (palette && palette !== "owl") document.documentElement.dataset.palette = palette;
     } catch {}
   </script>
 </head>
@@ -86,6 +88,20 @@
   <!-- Настройки: опасные и редкие действия отдельно от рабочих экранов -->
   <main id="view-settings">
     <h1 class="settings-title">Настройки</h1>
+    <section class="settings-section">
+      <h2>Вид</h2>
+      <div class="settings-row">
+        <div>
+          <div class="settings-name">Тема</div>
+          <div class="settings-text">У каждой темы есть тёмный и светлый режим.</div>
+        </div>
+        <div id="palette-picker" class="palette-picker"></div>
+      </div>
+      <div class="settings-row">
+        <div class="settings-name">Режим</div>
+        <div id="mode-picker"></div>
+      </div>
+    </section>
     <section class="settings-section">
       <h2>Данные</h2>
       <div class="settings-row danger-zone">
