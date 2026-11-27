@@ -72,6 +72,7 @@ async function ensureNetwork(view) {
   view.network = new vis.Network(view.el, { nodes: view.nodes, edges: view.edges }, view.options);
   applyEdgeWidth(view);
   applyRepulsion(view);
+  applyLabelScale(view);
   view.network.on("click", (params) => onGraphClick(view, params));
   // Двойной клик по узлу — открыть задачу в редакторе
   view.network.on("doubleClick", (params) => {
@@ -331,7 +332,7 @@ function toVisNode({ task, depth, maxW }) {
   return {
     id: task.id,
     label: heightOf(task) < labelLevels ? nodeLabel(task, hidden) : "",
-    size: nodeSize(task, look),
+    size: nodeSize(task, look) * nodeScale,
     color: solidColor(look.color),
     font: { color: cssVar("--muted") },
   };
@@ -866,6 +867,47 @@ repulsionInput.addEventListener("input", () => {
   repulsion = Number(repulsionInput.value);
   try { localStorage.setItem("graphRepulsion", repulsion); } catch {}
   applyRepulsion(graphView);
+});
+
+// Размер подписей и узлов: ползунки, значения помнятся в браузере и меняются только самим пользователем
+// (или кнопкой «Сбросить вид по умолчанию»)
+const GRAPH_DEFAULTS = { labelScale: 1, nodeScale: 1, repulsion: 90, edgeWidth: 0.8 };
+let labelScale = GRAPH_DEFAULTS.labelScale;
+let nodeScale = GRAPH_DEFAULTS.nodeScale;
+function applyLabelScale(view) {
+  view.network?.setOptions({ nodes: { font: { size: 11 * labelScale } } });
+}
+const labelScaleInput = document.getElementById("graph-label-scale");
+const nodeScaleInput = document.getElementById("graph-node-scale");
+try { labelScale = Number(localStorage.getItem("graphLabelScale")) || labelScale; } catch {}
+try { nodeScale = Number(localStorage.getItem("graphNodeScale")) || nodeScale; } catch {}
+labelScaleInput.value = labelScale;
+nodeScaleInput.value = nodeScale;
+labelScaleInput.addEventListener("input", () => {
+  labelScale = Number(labelScaleInput.value);
+  try { localStorage.setItem("graphLabelScale", labelScale); } catch {}
+  applyLabelScale(graphView);
+});
+nodeScaleInput.addEventListener("input", () => {
+  nodeScale = Number(nodeScaleInput.value);
+  try { localStorage.setItem("graphNodeScale", nodeScale); } catch {}
+  refreshGraphs();
+});
+
+// «Сбросить вид по умолчанию»: текст, узлы, отталкивание, толщина связей — как было изначально
+document.getElementById("graph-view-reset").addEventListener("click", () => {
+  ({ labelScale, nodeScale, repulsion, edgeWidth } = GRAPH_DEFAULTS);
+  labelScaleInput.value = labelScale;
+  nodeScaleInput.value = nodeScale;
+  repulsionInput.value = repulsion;
+  edgeWidthInput.value = edgeWidth;
+  for (const key of ["graphLabelScale", "graphNodeScale", "graphRepulsion", "graphEdgeWidth"]) {
+    try { localStorage.removeItem(key); } catch {}
+  }
+  applyLabelScale(graphView);
+  applyEdgeWidth(graphView);
+  applyRepulsion(graphView);
+  refreshGraphs();
 });
 
 // Панель: открывается при наведении на ⚙; клик закрепляет/открепляет (на телефоне — открыть/закрыть)
