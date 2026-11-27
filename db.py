@@ -40,6 +40,7 @@ def init_db():
     db.executescript(SCHEMA.read_text())
     migrate(db)
     migrate_scale(db, current_app.config["DATABASE"])
+    migrate_default_points(db)
 
 
 # Дописать в старую базу колонки, которых в ней ещё нет
@@ -48,6 +49,16 @@ def migrate(db):
         existing = {row["name"] for row in db.execute(f"PRAGMA table_info({table})")}
         if column not in existing:
             db.execute(f"ALTER TABLE {table} ADD COLUMN {column} {definition}")
+    db.commit()
+
+
+# Один раз: задачам без оценки (0) ставится 1 — новая задача по умолчанию стоит 1.
+# Номер уже сделанных разовых миграций хранится в PRAGMA user_version
+def migrate_default_points(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 1:
+        return
+    db.execute("UPDATE tasks SET story_points = 1 WHERE story_points = 0 AND parent_id IS NOT NULL")
+    db.execute("PRAGMA user_version = 1")
     db.commit()
 
 

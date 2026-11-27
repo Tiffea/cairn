@@ -165,7 +165,7 @@ async function createFromQuick() {
   }
   const error = await createTask({
     title: parsed.title, done_criteria: parsed.criteria, priority: parsed.priority,
-    parent_id: parsed.milestone ? null : parent.id, story_points: parsed.milestone ? 0 : parsed.points ?? 0,
+    parent_id: parsed.milestone ? null : parent.id, story_points: parsed.milestone ? 0 : parsed.points ?? 1,
     repeat_target: parsed.milestone ? null : parsed.repeat, due_date: parsed.due,
   });
   if (error) quickChipsEl.replaceChildren(el("span", "chip warn", error));
@@ -218,7 +218,7 @@ function openWizard(prefill = {}) {
   f.criteria.value = prefill.criteria ?? "";
   f.priority.checked = Boolean(prefill.priority);
   f.milestone.checked = Boolean(prefill.milestone);
-  pointsPicker.set(prefill.points ?? 0);
+  pointsPicker.set(prefill.points ?? 1);
   wizardRepeat = prefill.repeat ?? null;
   wizardDue = prefill.due ?? null;
   const parent = prefill.parent ?? resolveParent({ milestone: false, parentQuery: null });

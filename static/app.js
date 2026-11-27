@@ -579,7 +579,7 @@ function makeAddRow(parentId, persistent, parentTitle) {
     try {
       await api("/tasks", { method: "POST", body: {
         title: parsed.title, parent_id: parentId, done_criteria: parsed.criteria,
-        priority: parsed.priority, story_points: parsed.points ?? 0, repeat_target: parsed.repeat,
+        priority: parsed.priority, story_points: parsed.points ?? 1, repeat_target: parsed.repeat,
         due_date: parsed.due,
       } });
     } catch (err) {

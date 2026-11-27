@@ -29,3 +29,31 @@ def test_migrate_scale(tmp_path):
     assert list(tmp_path.glob("old.db.before-scale-*"))
     # повторный запуск ничего не меняет
     assert create_app(path).test_client().get("/api/tasks/1/tree").json["weight"] == tree["weight"]
+
+
+# Новая задача по умолчанию стоит 1 (и 0 превращается в 1); milestone — 0
+def test_default_one_point(client):
+    m = client.post("/api/tasks", json={"title": "M", "story_points": 3}).json
+    assert m["story_points"] == 0
+    assert client.post("/api/tasks", json={"title": "a", "parent_id": m["id"]}).json["story_points"] == 1
+    assert client.post("/api/tasks", json={"title": "b", "parent_id": m["id"], "story_points": 0}).json["story_points"] == 1
+
+
+# Разовая миграция: старые задачи с 0 получают 1, но только один раз
+def test_migrate_default_points(tmp_path):
+    path = tmp_path / "db.db"
+    app = create_app(path)
+    db = sqlite3.connect(path)
+    db.execute("PRAGMA user_version = 0")
+    db.executemany("INSERT INTO tasks (id, parent_id, title, story_points) VALUES (?, ?, ?, ?)",
+                   [(1, None, "M", 0), (2, 1, "a", 0), (3, 1, "b", 4)])
+    db.commit()
+    db.close()
+    create_app(path)
+    db = sqlite3.connect(path)
+    assert db.execute("SELECT id, story_points FROM tasks ORDER BY id").fetchall() == [(1, 0), (2, 1), (3, 4)]
+    db.execute("UPDATE tasks SET story_points = 0 WHERE id = 2")
+    db.commit()
+    create_app(path)
+    assert db.execute("SELECT story_points FROM tasks WHERE id = 2").fetchone() == (0,)
+    assert app

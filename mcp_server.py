@@ -13,7 +13,7 @@ server = MCPServer(
     name="cairn",
     instructions=(
         "Cairn — личный трекер прогресса. Дерево: milestone → проекты → подпроекты → задачи. "
-        "Вес задачи — оценка 1–5 (0 — без оценки, в процентах считается за 1); процент считается по закрытым листьям. "
+        "Вес задачи — оценка 1–5 (по умолчанию 1); процент считается по закрытым листьям. "
         "Закрытие листа кладёт его вес в копилку milestone, на неё покупаются награды. "
         "Прежде чем добавлять или закрывать задачи, посмотри дерево, чтобы взять правильный id."
     ),
@@ -79,13 +79,13 @@ def get_tree(task_id: int) -> str:
 
 
 @server.tool()
-def add_task(title: str, parent_id: int | None = None, story_points: int = 0,
+def add_task(title: str, parent_id: int | None = None, story_points: int = 1,
              done_criteria: str | None = None, priority: bool = False,
              description: str | None = None, repeat_target: int | None = None,
              due_date: str | None = None) -> str:
     """Добавить задачу. title — конкретная измеримая цель (не «Linux», а «ответить на основные вопросы
     собеседования по Linux»). done_criteria — когда задача считается сделанной. priority — приоритетная ли.
-    parent_id — куда (без него создаётся новый milestone). story_points — оценка 1–5 (0 — без оценки).
+    parent_id — куда (без него создаётся новый milestone). story_points — оценка 1–5 (по умолчанию 1).
     description — Markdown, можно с чекбоксами - [ ]. repeat_target — мультизадача: сколько раз сделать (2–100).
     due_date — срок, ГГГГ-ММ-ДД."""
     body = {"title": title, "parent_id": parent_id, "story_points": story_points, "priority": priority}

@@ -112,10 +112,15 @@ def create_task():
     title = (data.get("title") or "").strip()
     if not title:
         return bad_request("title обязателен")
-    story_points = data.get("story_points", 0)
+    story_points = data.get("story_points", 1)
     if type(story_points) is not int or story_points not in POINTS:
         return bad_request(f"story_points должен быть одним из {POINTS}")
     parent_id = data.get("parent_id")
+    # У задачи (не milestone) оценка минимум 1: что видно в шкале 1–5, то и считается
+    if parent_id is not None and story_points == 0:
+        story_points = 1
+    if parent_id is None:
+        story_points = 0
     error = check_criteria_and_priority(data)
     if error:
         return bad_request(error)
