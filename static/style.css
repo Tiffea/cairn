@@ -217,10 +217,13 @@ nav { display: flex; align-items: center; }
   grid-column: 3 / -1; grid-row: 2;
   display: flex; align-items: center; gap: 16px; font-size: 12px; color: var(--muted);
   max-height: 0; overflow: hidden; opacity: 0;
-  transition: max-height 0.15s, opacity 0.15s, margin 0.15s;
+  /* Уходит медленно: ждёт 0,3 с и сворачивается за 0,4 с */
+  transition: max-height 0.4s ease 0.3s, opacity 0.35s ease 0.3s, margin 0.4s ease 0.3s;
 }
+/* Появляется быстро: через 0,12 с за 0,15 с */
 .row:hover .row-actions, .row-actions:focus-within {
-  max-height: 28px; opacity: 1; margin-top: 4px; transition-delay: 0.12s;
+  max-height: 28px; opacity: 1; margin-top: 4px;
+  transition: max-height 0.15s ease 0.12s, opacity 0.15s ease 0.12s, margin 0.15s ease 0.12s;
 }
 .row.actions-pinned .row-actions { max-height: 28px; opacity: 1; margin-top: 4px; transition: none; }
 @media (hover: none) { .row-actions { max-height: 28px; opacity: 1; margin-top: 2px; } }
