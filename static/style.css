@@ -88,14 +88,14 @@
   border-color: color-mix(in srgb, var(--fill) 55%, transparent);
 }
 
-/* Цвет тем на канбане — тёмно-зелёный #092b18 (одинаковый во всех темах) */
+/* Цвет тем на канбане — бледный тёмно-зелёный (от #092b18, приглушён к фону; одинаковый во всех темах) */
 :root {
-  --topic-bg: #092b18; --topic-card: #0f3a22; --topic-head: #06200f; --topic-line: #1d5534;
-  --topic: #4f9e6a; --topic-text: #e4f0e7; --topic-muted: #9cbca6;
+  --topic-bg: #163126; --topic-card: #1d3c2f; --topic-head: #112a1f; --topic-line: #2b4b3c;
+  --topic: #6f9e82; --topic-text: #e4eee8; --topic-muted: #a5bdb0;
 }
 :root[data-theme="light"] {
-  --topic-bg: #e2eae4; --topic-card: #d2ded5; --topic-head: #092b18; --topic-line: #092b18;
-  --topic: #1f6b3c; --topic-text: #12261a; --topic-muted: #4b6655;
+  --topic-bg: #edf2ee; --topic-card: #e1e9e3; --topic-head: #3a5a47; --topic-line: #9fb5a6;
+  --topic: #4f7f62; --topic-text: #1f2f25; --topic-muted: #5e7366;
 }
 
 * { box-sizing: border-box; }
