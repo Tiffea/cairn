@@ -200,6 +200,10 @@ label.setting:hover { background: var(--bg); }
 .setting-hint { margin: 6px 6px 2px; color: var(--muted); font-size: 11px; line-height: 1.4; }
 .setting input[type="range"] { width: 104px; accent-color: var(--fill); }
 .setting .segmented button { min-width: 0; padding: 2px 8px; font-size: 12px; }
+/* Строка панели, где выбор не помещается рядом с подписью, — выбор под ней во всю ширину */
+.setting.stacked { flex-direction: column; align-items: stretch; gap: 6px; padding-top: 6px; padding-bottom: 6px; }
+.setting.stacked .segmented { display: flex; }
+.setting.stacked .segmented button { flex: 1 1 auto; white-space: nowrap; padding: 4px 4px; }
 
 /* Переключатель-тумблер вместо галочки */
 .switch {

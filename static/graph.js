@@ -991,11 +991,11 @@ nodeScaleInput.addEventListener("input", () => {
   refreshGraphs();
 });
 
-// Форма узлов — в общих настройках (Настройки → Вид → «Узлы графа»): обычные, кольца, прогресс, оба; помнится
+// Форма узлов — в панели графа (⚙ → Узлы → «Форма»): обычные, кольца, прогресс, оба; помнится
 try { ringNodes = localStorage.getItem("graphRings") === "true"; } catch {}
 try { progressRings = localStorage.getItem("graphProgressRings") === "true"; } catch {}
 const nodeStylePicker = createSegmented(document.getElementById("node-style-picker"), [
-  { value: "dot", label: "Обычные" }, { value: "rings", label: "Кольца" },
+  { value: "dot", label: "Точки" }, { value: "rings", label: "Кольца" },
   { value: "progress", label: "Прогресс" }, { value: "both", label: "Оба" }], (value) => {
   ringNodes = value === "rings" || value === "both";
   progressRings = value === "progress" || value === "both";

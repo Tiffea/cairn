@@ -114,13 +114,6 @@
       </div>
       <div class="settings-row">
         <div>
-          <div class="settings-name">Узлы графа</div>
-          <div class="settings-text">Кольца — открытые задачи полыми кольцами, выполненные заливкой. Прогресс — дуга процента вокруг веток.</div>
-        </div>
-        <div id="node-style-picker"></div>
-      </div>
-      <div class="settings-row">
-        <div>
           <div class="settings-name">Размер текста</div>
           <div class="settings-text">Панель, список, канбан, материалы, редактор. Граф масштабируется колесом.</div>
         </div>
@@ -176,22 +169,6 @@
           <span>Живой граф</span>
           <input type="checkbox" class="switch" id="graph-breathing">
         </label>
-        <label class="setting" title="Длинные названия обрезаются; полное — при наведении на узел">
-          <span>Кратко</span>
-          <input type="checkbox" class="switch" id="graph-short-names">
-        </label>
-        <label class="setting" title="Под названием — сколько осталось до срока: «через 5 дней»">
-          <span>Показать сроки</span>
-          <input type="checkbox" class="switch" id="graph-show-due">
-        </label>
-        <label class="setting" title="Размер подписей у узлов">
-          <span>Размер текста</span>
-          <input type="range" id="graph-label-scale" min="0.6" max="2.5" step="0.1">
-        </label>
-        <label class="setting" title="Размер кружков">
-          <span>Размер узлов</span>
-          <input type="range" id="graph-node-scale" min="0.5" max="2.5" step="0.1">
-        </label>
         <label class="setting" title="Насколько сильно узлы расталкивают друг друга">
           <span>Отталкивание</span>
           <input type="range" id="graph-repulsion" min="20" max="300" step="5">
@@ -200,13 +177,37 @@
           <span>Толщина связей</span>
           <input type="range" id="edge-width" min="0.3" max="4" step="0.1">
         </label>
+      </section>
+      <!-- Узлы: форма, размер и подписи -->
+      <section class="panel-section">
+        <div class="plate-title">Узлы</div>
+        <div class="setting stacked" title="Кольца — открытые задачи полыми кольцами, выполненные заливкой; Прогресс — дуга процента вокруг веток">
+          <span>Форма</span>
+          <div id="node-style-picker"></div>
+        </div>
+        <label class="setting" title="Размер кружков">
+          <span>Размер узлов</span>
+          <input type="range" id="graph-node-scale" min="0.5" max="2.5" step="0.1">
+        </label>
+        <label class="setting" title="Размер подписей у узлов">
+          <span>Размер текста</span>
+          <input type="range" id="graph-label-scale" min="0.6" max="2.5" step="0.1">
+        </label>
+        <label class="setting" title="Длинные названия обрезаются; полное — при наведении на узел">
+          <span>Кратко</span>
+          <input type="checkbox" class="switch" id="graph-short-names">
+        </label>
+        <label class="setting" title="Под названием — сколько осталось до срока: «через 5 дней»">
+          <span>Показать сроки</span>
+          <input type="checkbox" class="switch" id="graph-show-due">
+        </label>
         <div class="setting">
           <span>Вложенность</span>
           <div id="labels-seg"></div>
         </div>
-        <button type="button" id="graph-view-reset" class="link-btn graph-reset">Сбросить вид по умолчанию</button>
-        <p class="setting-hint">Клик — новая подзадача · двойной — открыть · Alt + клик — свернуть ветку · правый — меню</p>
       </section>
+      <button type="button" id="graph-view-reset" class="link-btn graph-reset">Сбросить вид по умолчанию</button>
+      <p class="setting-hint">Клик — новая подзадача · двойной — открыть · Alt + клик — свернуть ветку · правый — меню</p>
     </div>
   </aside>
 
