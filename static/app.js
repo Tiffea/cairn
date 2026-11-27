@@ -249,6 +249,7 @@ const taskMenu = el("div", "task-menu");
 taskMenu.hidden = true;
 document.body.append(taskMenu);
 let taskMenuId = null;
+let taskMenuActions = [];
 
 function closeTaskMenu() {
   taskMenu.hidden = true;
@@ -266,6 +267,16 @@ function renderTaskMenu() {
   if (!found) return closeTaskMenu();
   const task = found.task;
   const rows = [el("div", "task-menu-title", task.title)];
+  // Действия места, откуда открыли меню (на графе: открыть, свернуть ветку, …) — кнопками под названием
+  if (taskMenuActions.length) {
+    const box = el("div", "task-menu-actions");
+    for (const action of taskMenuActions) {
+      const b = el("button", "chip-btn", action.label);
+      b.addEventListener("click", () => { closeTaskMenu(); action.run(); });
+      box.append(b);
+    }
+    rows.push(box);
+  }
   const line = (label, ...content) => {
     const row = el("div", "task-menu-row");
     row.append(el("span", "task-menu-label", label), ...content);
@@ -375,8 +386,9 @@ async function takeToBoard(task, columnId) {
   }
 }
 
-function openTaskMenu(taskId, x, y) {
+function openTaskMenu(taskId, x, y, actions = []) {
   taskMenuId = taskId;
+  taskMenuActions = actions;
   renderTaskMenu();
   taskMenu.hidden = false;
   // Прижать к курсору, не вылезая за край окна

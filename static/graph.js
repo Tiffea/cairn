@@ -1,4 +1,3 @@
-const graphMenuEl = document.getElementById("graph-menu");
 const graphShowDoneEl = document.getElementById("graph-show-done");
 const milestoneListEl = document.getElementById("milestone-list");
 const graphPanelEl = document.getElementById("graph-panel");
@@ -27,8 +26,6 @@ const ZOOM_SENSITIVITY = 0.01;
 const ZOOM_EASE = 0.25;
 const ZOOM_MIN = 0.1;
 const ZOOM_MAX = 4;
-let graphMenuTask = null;
-let graphMenuView = null;
 let graphFilterId = null;
 let panelPinned = false;
 const LABEL_CHOICES = [1, 2, 3, Infinity];
@@ -78,13 +75,17 @@ async function ensureNetwork(view) {
     if (params.nodes.length) location.hash = `#/list/${params.nodes[0]}`;
   });
   // Правый клик по узлу — меню задачи (оценка, приоритет, срок, канбан)
-  view.network.on("oncontext", (params) => {
-    params.event.preventDefault();
+  // (на телефоне — долгое нажатие на узел)
+  const nodeMenu = (params) => {
     const id = view.network.getNodeAt(params.pointer.DOM);
     if (id === undefined) return;
     const rect = view.el.getBoundingClientRect();
-    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y);
-  });
+    const task = view.tasks.get(id);
+    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y,
+                 task ? graphNodeActions(view, task) : []);
+  };
+  view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
+  view.network.on("hold", nodeMenu);
   view.network.on("dragStart", closeGraphMenu);
   view.network.on("zoom", closeGraphMenu);
   view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
@@ -706,34 +707,32 @@ async function showGraph(id = null) {
 }
 
 // Клик: по узлу — меню, по пустому месту — закрыть меню
-function onGraphClick(view, params) {
-  if (!params.nodes.length) return closeGraphMenu();
-  const task = view.tasks.get(params.nodes[0]);
-  if (task) openGraphMenu(view, task, params.pointer.DOM);
+// Левый клик по графу меню не открывает (меню — по правому клику)
+function onGraphClick() {
+  closeGraphMenu();
 }
 
-// Меню узла: подписи под текущее состояние, позиция у точки клика
-function openGraphMenu(view, task, point) {
-  graphMenuTask = task;
-  graphMenuView = view;
-  const buttons = Object.fromEntries(
-    [...graphMenuEl.querySelectorAll("button")].map((b) => [b.dataset.action, b]));
-  buttons.collapse.textContent = graphCollapsed.has(task.id) ? "Развернуть ветку" : "Свернуть ветку";
-  buttons.collapse.disabled = !task.children.length;
-  buttons["branch-done"].textContent = branchShowDone.has(task.id) ? "Скрыть сделанные" : "Показать сделанные";
-  buttons["branch-done"].disabled = !task.children.length;
-
-  const rect = view.el.getBoundingClientRect();
-  graphMenuEl.hidden = false;
-  const left = Math.min(rect.left + point.x, window.innerWidth - graphMenuEl.offsetWidth - 8);
-  graphMenuEl.style.left = `${Math.max(8, left) + window.scrollX}px`;
-  graphMenuEl.style.top = `${rect.top + point.y + 8 + window.scrollY}px`;
+// Действия узла для меню правого клика: открыть, свернуть/развернуть, сделанные, показать отдельно
+function graphNodeActions(view, task) {
+  const branch = task.children.length > 0;
+  return [
+    { label: "Открыть", run: () => openEditor(task) },
+    branch && { label: graphCollapsed.has(task.id) ? "Развернуть ветку" : "Свернуть ветку", run: () => {
+      toggleInSet(graphCollapsed, "graphCollapsed", task.id);
+      updateViewAnimated(view, graphStarts(currentTrees));
+      renderCollapsedNote(currentTrees);
+    } },
+    branch && { label: branchShowDone.has(task.id) ? "Скрыть сделанные" : "Показать сделанные", run: () => {
+      toggleInSet(branchShowDone, "graphBranchDone", task.id);
+      refreshGraphs();
+    } },
+    { label: "Показать отдельно", run: () => { location.hash = `#/list/${task.id}`; } },
+  ].filter(Boolean);
 }
 
-// Закрыть меню узла
+// Закрыть меню задачи (при зуме, перетаскивании, клике по графу)
 function closeGraphMenu() {
-  graphMenuEl.hidden = true;
-  graphMenuTask = null;
+  if (typeof closeTaskMenu === "function") closeTaskMenu();
 }
 
 // Переключить id в наборе и сохранить
@@ -741,27 +740,6 @@ function toggleInSet(set, key, id) {
   if (set.has(id)) set.delete(id); else set.add(id);
   saveSet(key, set);
 }
-
-// Пункты меню: открыть, свернуть/развернуть, показать/скрыть сделанные, показать отдельно (список)
-graphMenuEl.addEventListener("click", (event) => {
-  const action = event.target.dataset.action;
-  const task = graphMenuTask;
-  const view = graphMenuView;
-  closeGraphMenu();
-  if (!task || !action) return;
-  if (action === "open") return openEditor(task);
-  if (action === "separate") {
-    location.hash = `#/list/${task.id}`;
-    return;
-  }
-  if (action === "branch-done") {
-    toggleInSet(branchShowDone, "graphBranchDone", task.id);
-    return refreshGraphs();
-  }
-  toggleInSet(graphCollapsed, "graphCollapsed", task.id);
-  updateViewAnimated(view, graphStarts(currentTrees));
-  renderCollapsedNote(currentTrees);
-});
 
 // Общий переключатель «Законченные задачи» на графе; помнится в браузере
 try { graphShowDoneEl.checked = localStorage.getItem("graphShowDone") === "true"; } catch {}

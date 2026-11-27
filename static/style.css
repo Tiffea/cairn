@@ -317,6 +317,7 @@ body.hide-done .done.fading { display: block; overflow: hidden; }
 .task-menu-row > * { justify-self: start; }
 .task-menu-label { color: var(--muted); font-size: 13px; }
 .task-menu .segmented button { min-width: 0; padding: 2px 9px; }
+.task-menu-actions { display: flex; flex-wrap: wrap; gap: 6px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
 .task-menu-due { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .chip-btn {
   border: 1px solid var(--line); border-radius: 999px; background: none; padding: 2px 9px;
