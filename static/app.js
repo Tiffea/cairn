@@ -156,10 +156,10 @@ function describeDue(iso) {
   return { text, days };
 }
 
-// Метка срока у задачи: просрочено — красная, сегодня/завтра — цвета приоритета, дальше — приглушённая
+// Метка срока у задачи: просрочено — красная, сегодня/завтра — цвета приоритета, до 14 дней — синяя, дальше — приглушённая
 function renderDue(task) {
   const { text, days } = describeDue(task.due_date);
-  const tone = task.status === "done" ? "" : days < 0 ? " overdue" : days <= 1 ? " soon" : "";
+  const tone = task.status === "done" ? "" : days < 0 ? " overdue" : days <= 1 ? " soon" : days <= 14 ? " left" : "";
   const badge = el("span", `due-badge${tone}`, text);
   badge.title = `Срок: ${task.due_date}`;
   return badge;

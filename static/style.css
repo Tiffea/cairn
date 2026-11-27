@@ -15,6 +15,7 @@
   --done: #5e8c3c;
   --priority: #d9774b;
   --soft-red: #e8807f;
+  --deep-blue: #5b8cf2;
   color-scheme: dark;
 }
 
@@ -35,6 +36,7 @@
   --done: #2f5a1c;
   --priority: #b5532a;
   --soft-red: #d4615f;
+  --deep-blue: #2348a8;
   color-scheme: light;
 }
 
@@ -578,6 +580,8 @@ body.sidebar .graph-panel { top: 16px; }
 .due-badge { flex: none; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
 .due-badge.soon { color: var(--priority); }
 .due-badge.overdue { color: var(--soft-red); }
+/* «ещё N дней» (2–14 дней до срока) — глубокий синий */
+.due-badge.left { color: var(--deep-blue); }
 .due-input { padding: 1px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color-scheme: inherit; }
 
 /* Значок копилки у milestone в списке */
