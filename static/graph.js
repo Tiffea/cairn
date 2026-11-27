@@ -329,12 +329,79 @@ function collapsedCount(task) {
 function toVisNode({ task, depth, maxW }) {
   const look = nodeLook(task, depth, maxW);
   const hidden = graphCollapsed.has(task.id) ? countNodes(task) - 1 : 0;
+  const custom = ringNodes || progressRings;
   return {
     id: task.id,
     label: heightOf(task) < labelLevels ? nodeLabel(task, hidden) : "",
     size: nodeSize(task, look) * nodeScale,
     color: solidColor(look.color),
     font: { color: cssVar("--muted") },
+    shape: custom ? "custom" : "dot",
+    ctxRenderer: custom ? drawCustomNode : undefined,
+  };
+}
+
+// Свой рисунок узла (настройки «Кольца» и «Прогресс кольцом»): открытая задача — полое кольцо, закрытая — заливка;
+// у веток — дуга процента вокруг. Цвет и размер берутся из стиля узла, поэтому подсветка и вспышки работают как раньше
+let ringNodes = false;
+let progressRings = false;
+let renderColors = {};
+function cacheRenderColors() {
+  renderColors = { bg: cssVar("--bg"), bar: cssVar("--bar"), fill: cssVar("--fill") };
+}
+// Одна функция на все узлы: задачу и настройки читает в момент отрисовки (vis не всегда заменяет функцию узла)
+function drawCustomNode({ ctx, id, x, y, style, label }) {
+  const task = graphView.tasks.get(id);
+  const hollow = ringNodes && task?.status !== "done";
+  const pct = progressRings && task?.children.length ? (task.percent ?? 0) / 100 : null;
+  const r = Math.max(0.5, style.size);
+  const ringWidth = Math.min(r, Math.max(2, r * 0.26));
+  return {
+    drawNode() {
+      ctx.beginPath();
+      ctx.arc(x, y, hollow ? Math.max(0.5, r - ringWidth / 2) : r, 0, 2 * Math.PI);
+      if (hollow) {
+        ctx.fillStyle = renderColors.bg;
+        ctx.fill();
+        ctx.lineWidth = ringWidth;
+        ctx.strokeStyle = style.color;
+        ctx.stroke();
+      } else {
+        ctx.fillStyle = style.color;
+        ctx.fill();
+      }
+      if (pct !== null) {
+        const track = Math.max(2.5, r * 0.22);
+        const radius = r + track + 1.5;
+        ctx.lineWidth = track;
+        ctx.beginPath();
+        ctx.arc(x, y, radius, 0, 2 * Math.PI);
+        ctx.strokeStyle = renderColors.bar;
+        ctx.stroke();
+        if (pct > 0) {
+          ctx.beginPath();
+          ctx.arc(x, y, radius, -Math.PI / 2, -Math.PI / 2 + 2 * Math.PI * pct);
+          ctx.strokeStyle = renderColors.fill;
+          ctx.lineCap = "round";
+          ctx.stroke();
+          ctx.lineCap = "butt";
+        }
+      }
+    },
+    // Подпись под узлом — как у обычных точек (размер и цвет из настроек шрифта узла)
+    drawExternalLabel() {
+      if (!label) return;
+      const node = graphView.network?.body.nodes[id];
+      const font = node?.options.font ?? {};
+      const size = font.size ?? 11;
+      ctx.font = `${size}px ${font.face ?? "-apple-system, sans-serif"}`;
+      ctx.fillStyle = font.color ?? renderColors.bar;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      const top = y + r + (pct !== null ? r * 0.5 + 6 : 4);
+      String(label).split("\n").forEach((line, i) => ctx.fillText(line, x, top + i * size * 1.2));
+    },
+    nodeDimensions: { width: 2 * r, height: 2 * r },
   };
 }
 
@@ -547,6 +614,7 @@ function renderMilestones(trees) {
 
 // Обновить граф и панель
 function refreshGraphs(trees = currentTrees) {
+  cacheRenderColors();
   const changes = detectChanges(trees);
   // Только что закрытые задерживаются на графе на время вспышки, даже если закрытые скрыты
   if (changes.closed.length) {
@@ -894,9 +962,32 @@ nodeScaleInput.addEventListener("input", () => {
   refreshGraphs();
 });
 
-// «Сбросить вид по умолчанию»: текст, узлы, отталкивание, толщина связей — как было изначально
+// Переключатели формы узлов: «Кольца» и «Прогресс кольцом»; помнятся в браузере
+const ringNodesInput = document.getElementById("graph-rings");
+const progressRingsInput = document.getElementById("graph-progress-rings");
+try { ringNodes = localStorage.getItem("graphRings") === "true"; } catch {}
+try { progressRings = localStorage.getItem("graphProgressRings") === "true"; } catch {}
+ringNodesInput.checked = ringNodes;
+progressRingsInput.checked = progressRings;
+ringNodesInput.addEventListener("change", () => {
+  ringNodes = ringNodesInput.checked;
+  try { localStorage.setItem("graphRings", ringNodes); } catch {}
+  refreshGraphs();
+});
+progressRingsInput.addEventListener("change", () => {
+  progressRings = progressRingsInput.checked;
+  try { localStorage.setItem("graphProgressRings", progressRings); } catch {}
+  refreshGraphs();
+});
+
+// «Сбросить вид по умолчанию»: текст, узлы, отталкивание, толщина связей, форма узлов — как было изначально
 document.getElementById("graph-view-reset").addEventListener("click", () => {
   ({ labelScale, nodeScale, repulsion, edgeWidth } = GRAPH_DEFAULTS);
+  ringNodes = progressRings = false;
+  ringNodesInput.checked = progressRingsInput.checked = false;
+  for (const key of ["graphRings", "graphProgressRings"]) {
+    try { localStorage.removeItem(key); } catch {}
+  }
   labelScaleInput.value = labelScale;
   nodeScaleInput.value = nodeScale;
   repulsionInput.value = repulsion;
