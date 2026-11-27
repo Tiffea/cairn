@@ -108,6 +108,37 @@ def close_task(task_id: int, actual_points: int | None = None, force: bool = Fal
     return f"Закрыта задача «{task['title']}» (id {task['id']})."
 
 
+@server.tool()
+def update_task(task_id: int, title: str | None = None, description: str | None = None,
+                story_points: int | None = None, actual_points: int | None = None,
+                priority: bool | None = None, done_criteria: str | None = None) -> str:
+    """Изменить задачу: меняются только переданные поля. story_points и actual_points — 1–5
+    (actual_points только у листа; 0 — сбросить поправку). done_criteria — когда задача считается сделанной
+    (пустая строка — убрать). description — Markdown целиком, заменяет старое описание."""
+    body = {}
+    for key, value in (("title", title), ("description", description), ("story_points", story_points),
+                       ("priority", priority)):
+        if value is not None:
+            body[key] = value
+    if actual_points is not None:
+        body["actual_points"] = actual_points or None
+    if done_criteria is not None:
+        body["done_criteria"] = done_criteria.strip() or None
+    if not body:
+        raise ToolError("Нечего менять — передай хотя бы одно поле.")
+    task = ok(*call("PATCH", f"/tasks/{task_id}", body))
+    return f"Изменена задача «{task['title']}» (id {task['id']}): {', '.join(body)}."
+
+
+@server.tool()
+def move_task(task_id: int, parent_id: int | None = None) -> str:
+    """Перенести задачу вместе со всеми подзадачами к другому родителю. parent_id не указан — задача
+    становится milestone. Нельзя перенести задачу внутрь самой себя."""
+    task = ok(*call("POST", f"/tasks/{task_id}/move", {"parent_id": parent_id}))
+    where = f"в id {parent_id}" if parent_id is not None else "в корень (теперь это milestone)"
+    return f"Задача «{task['title']}» (id {task['id']}) перенесена {where}."
+
+
 @server.tool(annotations=ToolAnnotations(read_only_hint=True))
 def list_rewards(milestone_id: int) -> str:
     """Копилка milestone: баланс, награды с ценой (хватает ли баллов) и последние движения баллов."""
