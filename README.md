@@ -6,7 +6,7 @@
 - **Граф** в стиле Obsidian — живой, с подсветкой веток и фильтром по milestone.
 - **Быстрое создание** — строка `Сдать CKA ! #kuber *4 :: сертификат на руках` создаёт задачу с приоритетом, родителем, оценкой и критерием готовности; `x5` — мультизадача «сделать 5 раз» со счётчиком и кнопкой «+1».
 - **Поиск** с фильтрами, **история** открытых задач, **копилка и награды**.
-- **MCP-сервер** — Claude читает прогресс, добавляет и закрывает задачи.
+- **MCP-сервер** — Claude читает прогресс, добавляет, меняет, переносит и закрывает задачи.
 
 Стек: Python, Flask, SQLite, чистый JavaScript, [vis-network](https://visjs.github.io/vis-network/), [Toast UI Editor](https://ui.toast.com/tui-editor). Внешних запросов нет — все библиотеки лежат в проекте.
 
@@ -92,7 +92,7 @@ claude mcp add cairn --transport stdio --scope user \
   -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
 ```
 
-Инструменты: `list_milestones`, `get_tree`, `add_task`, `close_task`, `list_rewards`.
+Инструменты: `list_milestones`, `get_tree`, `add_task`, `update_task`, `move_task`, `close_task`, `add_repeat`, `list_rewards`.
 
 ## Разработка
 

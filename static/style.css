@@ -295,6 +295,30 @@ body.hide-done .done { display: none; }
   background: none; border: 0; border-bottom: 1px solid var(--line); outline: none;
 }
 .editor-title:focus { border-bottom-color: var(--fill); }
+/* Свойства задачи в редакторе: две колонки — подпись и значение */
+.props {
+  display: grid; grid-template-columns: 96px 1fr; align-items: center; gap: 8px 14px;
+  margin: 6px 0 16px; font-size: 14px;
+}
+.props > * { justify-self: start; }
+.prop-label { color: var(--muted); font-size: 13px; }
+.move-wrap { position: relative; }
+.move-btn {
+  border: 1px solid transparent; border-radius: 6px; background: none; padding: 3px 8px; margin-left: -8px;
+  cursor: pointer; color: var(--text); text-align: left;
+}
+.move-btn:hover { border-color: var(--line); background: var(--panel); }
+.move-btn::after { content: " ▾"; color: var(--muted); }
+.move-pop {
+  position: absolute; z-index: 5; top: calc(100% + 4px); left: -8px; width: min(420px, 80vw);
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.move-pop[hidden] { display: none; }
+.move-pop input {
+  width: 100%; padding: 6px 8px; margin-bottom: 6px; background: var(--bg);
+  border: 1px solid var(--fill); border-radius: 6px; outline: none;
+}
 .editor-meta { display: flex; gap: 16px; flex-wrap: wrap; margin-bottom: 12px; color: var(--muted); }
 .editor-meta select {
   background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 2px 4px;

@@ -131,13 +131,26 @@
       </div>
       <input id="editor-title" class="editor-title" placeholder="Название">
       <textarea id="editor-criteria" class="editor-criteria" rows="1" placeholder="Когда считается сделанной?"></textarea>
-      <div class="editor-meta">
-        <div class="meta-field">Оценка <div id="editor-sp"></div></div>
-        <div class="meta-field">По факту <div id="editor-ap"></div></div>
-        <label><input type="checkbox" id="editor-priority"> Приоритет</label>
-        <label>Срок <input type="date" id="editor-due" class="due-input"></label>
-        <label title="Мультизадача: сколько раз сделать (пусто — обычная задача)">Повторов
-          <input type="number" id="editor-repeat" min="2" max="100" placeholder="—" class="repeat-input"></label>
+      <!-- Свойства задачи: подпись слева, значение справа -->
+      <div class="props">
+        <span class="prop-label">Где</span>
+        <div class="move-wrap">
+          <button type="button" id="editor-move" class="move-btn" title="Перенести в другую задачу"></button>
+          <div id="move-pop" class="move-pop" hidden>
+            <input id="move-search" placeholder="Перенести в… (поиск)" autocomplete="off">
+            <ul id="move-list" class="parent-list"></ul>
+          </div>
+        </div>
+        <span class="prop-label">Оценка</span>
+        <div id="editor-sp"></div>
+        <span class="prop-label">По факту</span>
+        <div id="editor-ap"></div>
+        <label class="prop-label" for="editor-priority">Приоритет</label>
+        <input type="checkbox" class="switch" id="editor-priority">
+        <label class="prop-label" for="editor-due">Срок</label>
+        <input type="date" id="editor-due" class="due-input">
+        <label class="prop-label" for="editor-repeat" title="Мультизадача: сколько раз сделать (пусто — обычная задача)">Повторов</label>
+        <input type="number" id="editor-repeat" min="2" max="100" placeholder="—" class="repeat-input">
       </div>
       <div id="editor-body"></div>
     </div>

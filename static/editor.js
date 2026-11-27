@@ -52,7 +52,7 @@ async function ensureMarkdownEditor() {
     usageStatistics: false,
     hideModeSwitch: true,
     placeholder: "Описание…",
-    toolbarItems: [["heading", "bold", "italic", "strike"], ["task", "ul", "ol"], ["link", "code", "codeblock"]],
+    toolbarItems: [["task", "ul", "ol"]],
   });
   markdownEditor.on("change", () => {
     if (!filling) scheduleSave({ description: markdownEditor.getMarkdown() }, 700);
@@ -108,6 +108,8 @@ async function openEditor(task) {
   apPicker.set(task.actual_points ?? null);
   apPicker.setDisabled(task.children.length > 0);
   document.getElementById("editor-ap").title = task.children.length ? "У родителя вес считается по детям" : "";
+  renderLocation();
+  closeMovePop();
   setStatus("");
   editorEl.hidden = false;
   requestAnimationFrame(() => editorEl.classList.add("open"));
@@ -170,8 +172,67 @@ repeatInput.addEventListener("change", () => {
 // Закрытие: кнопка «←» и Esc
 document.getElementById("editor-close").addEventListener("click", closeEditor);
 document.addEventListener("keydown", (event) => {
-  if (event.key === "Escape" && editorTask) closeEditor();
+  if (event.key !== "Escape" || !editorTask) return;
+  if (!movePopEl.hidden) closeMovePop(); else closeEditor();
 });
+
+// «Где»: путь к задаче; клик — поиск нового родителя, выбор — перенос со всей веткой
+const moveBtn = document.getElementById("editor-move");
+const movePopEl = document.getElementById("move-pop");
+const moveSearch = document.getElementById("move-search");
+const moveListEl = document.getElementById("move-list");
+let moveItems = [];
+
+function renderLocation() {
+  const path = findPath(currentTrees, editorTask.id) || [];
+  const parents = path.slice(0, -1).map((t) => t.title);
+  moveBtn.textContent = parents.length ? parents.join(" › ") : "Верхний уровень (milestone)";
+}
+
+function closeMovePop() {
+  movePopEl.hidden = true;
+}
+
+function renderMoveList() {
+  const own = subtreeIds(findTask(currentTrees, editorTask.id).task);
+  moveItems = findParents(moveSearch.value).filter((t) => !own.has(t.id) && t.id !== editorTask.parent_id);
+  const root = editorTask.parent_id !== null ? [{ id: null, title: "Верхний уровень — сделать milestone", path: "" }] : [];
+  moveItems = [...moveItems.slice(0, 30), ...root];
+  moveListEl.replaceChildren(...moveItems.map((t, i) => {
+    const li = el("li", i === 0 ? "selected" : "");
+    li.append(el("span", "", t.title));
+    if (t.path) li.append(el("span", "path", t.path));
+    li.addEventListener("mousedown", (event) => { event.preventDefault(); moveTo(t.id); });
+    return li;
+  }));
+  if (!moveItems.length) moveListEl.append(el("li", "path", "Ничего не найдено"));
+}
+
+async function moveTo(parentId) {
+  closeMovePop();
+  try {
+    await api(`/tasks/${editorTask.id}/move`, { method: "POST", body: { parent_id: parentId } });
+    await loadTree();
+    editorTask = findTask(currentTrees, editorTask.id).task;
+    renderLocation();
+    setStatus("Перенесено");
+  } catch (err) {
+    setStatus(`Ошибка: ${err.message}`);
+  }
+}
+
+moveBtn.addEventListener("click", () => {
+  movePopEl.hidden = !movePopEl.hidden;
+  if (movePopEl.hidden) return;
+  moveSearch.value = "";
+  renderMoveList();
+  moveSearch.focus();
+});
+moveSearch.addEventListener("input", renderMoveList);
+moveSearch.addEventListener("keydown", (event) => {
+  if (event.key === "Enter" && moveItems.length) { event.preventDefault(); moveTo(moveItems[0].id); }
+});
+moveSearch.addEventListener("blur", () => setTimeout(closeMovePop, 150));
 
 // Тема редактора следует за темой приложения
 themeListeners.push((theme) => {
