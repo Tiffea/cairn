@@ -1,5 +1,8 @@
 const editorEl = document.getElementById("editor");
 const titleInput = document.getElementById("editor-title");
+// # в названии — подсказки родителя (кроме своей ветки)
+titleInput.dataset.hash = "";
+titleInput.hashExclude = () => (editorTask ? subtreeIds(findTask(currentTrees, editorTask.id).task) : new Set());
 const spPicker = createSegmented(document.getElementById("editor-sp"),
   SCALE.map((p) => ({ value: p, label: String(p) })), (value) => scheduleSave({ story_points: value }));
 const apPicker = createSegmented(document.getElementById("editor-ap"),
@@ -136,9 +139,12 @@ async function closeEditor() {
 
 // Название: сохранить при выходе из поля или Enter; пустое — вернуть старое.
 // Понимает умный синтаксис: ! приоритет, *3 оценка, x5 повторов, @5.12 срок, :: когда сделано, #родитель, ^ milestone
-titleInput.addEventListener("change", async () => {
+// (по уходу из поля, а не по change: после подстановки из подсказки # браузер change не шлёт)
+titleInput.addEventListener("blur", async () => {
+  if (!editorTask) return;
   const text = titleInput.value.trim();
   if (!text) { titleInput.value = editorTask.title; return; }
+  if (text === editorTask.title) return;
   await flushSave();
   setStatus("Сохранение…");
   try {

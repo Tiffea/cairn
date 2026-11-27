@@ -2,6 +2,7 @@ const wizardEl = document.getElementById("wizard");
 const wizardForm = document.getElementById("wizard-form");
 const parentListEl = wizardForm.querySelector(".parent-list");
 const quickAddEl = document.getElementById("quick-add");
+quickAddEl.elements.title.dataset.hash = "";
 const quickChipsEl = document.getElementById("quick-chips");
 let wizardParentId = null;
 let parentItems = [];
@@ -311,3 +312,80 @@ document.addEventListener("keydown", (event) => {
 });
 
 renderChips();
+
+
+// Подсказки для #родитель: в полях с умным синтаксисом (input.dataset.hash) после «#» под полем
+// появляется список задач по набранному; ↑↓ — выбрать, Enter/Tab — подставить, Esc — закрыть.
+// input.hashExclude — необязательная функция: id задач, которые нельзя предлагать (своя ветка)
+const hashPop = el("ul", "parent-list hash-pop");
+hashPop.hidden = true;
+document.body.append(hashPop);
+let hashState = null;
+
+// Слово «#…» прямо перед курсором: где начинается и что набрано (_ — пробел)
+function hashToken(input) {
+  const before = input.value.slice(0, input.selectionStart);
+  const m = before.match(/(^|\s)#([^\s#]*)$/);
+  return m ? { start: before.length - m[2].length - 1, query: m[2].replaceAll("_", " ") } : null;
+}
+
+function closeHashPop() {
+  hashPop.hidden = true;
+  hashState = null;
+}
+
+function renderHashPop(input) {
+  const token = hashToken(input);
+  if (!token) return closeHashPop();
+  const exclude = input.hashExclude?.() ?? new Set();
+  const items = findParents(token.query).filter((t) => !exclude.has(t.id)).slice(0, 8);
+  if (!items.length) return closeHashPop();
+  hashState = { input, token, items, index: 0 };
+  hashPop.replaceChildren(...items.map((t, i) => {
+    const li = el("li", i === 0 ? "selected" : "");
+    li.append(el("span", "", t.title));
+    if (t.path) li.append(el("span", "path", t.path));
+    li.addEventListener("mousedown", (event) => { event.preventDefault(); pickHash(i); });
+    return li;
+  }));
+  const box = input.getBoundingClientRect();
+  hashPop.style.left = `${box.left}px`;
+  hashPop.style.top = `${box.bottom + 4}px`;
+  hashPop.style.width = `${Math.min(420, Math.max(260, box.width))}px`;
+  hashPop.hidden = false;
+}
+
+// Подставить выбранную задачу вместо набранного «#…» (пробелы в названии — через _)
+function pickHash(index) {
+  const { input, token, items } = hashState;
+  const tag = `#${items[index].title.replaceAll(" ", "_")} `;
+  const after = input.value.slice(input.selectionStart).replace(/^\S*\s?/, "");
+  input.value = input.value.slice(0, token.start) + tag + after;
+  const caret = token.start + tag.length;
+  input.setSelectionRange(caret, caret);
+  closeHashPop();
+  input.dispatchEvent(new Event("input", { bubbles: true }));
+}
+
+document.addEventListener("input", (event) => {
+  if (event.target.dataset?.hash !== undefined) renderHashPop(event.target);
+});
+document.addEventListener("focusout", (event) => {
+  if (hashState && event.target === hashState.input) closeHashPop();
+});
+window.addEventListener("resize", closeHashPop);
+// Клавиши ловятся раньше обработчиков самого поля, чтобы Enter выбрал задачу, а не сохранил
+window.addEventListener("keydown", (event) => {
+  if (!hashState || event.target !== hashState.input) return;
+  const keys = { ArrowDown: 1, ArrowUp: -1 };
+  if (event.key in keys) {
+    hashState.index = (hashState.index + keys[event.key] + hashState.items.length) % hashState.items.length;
+    [...hashPop.children].forEach((li, i) => li.classList.toggle("selected", i === hashState.index));
+  } else if (event.key === "Enter" || event.key === "Tab") {
+    pickHash(hashState.index);
+  } else if (event.key === "Escape") {
+    closeHashPop();
+  } else return;
+  event.preventDefault();
+  event.stopImmediatePropagation();
+}, true);

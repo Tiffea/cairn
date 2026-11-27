@@ -380,6 +380,13 @@ body.hide-done .done { display: none; }
 .parent-list li:hover { background: var(--bg); }
 .parent-list li.selected { background: var(--bg); box-shadow: inset 2px 0 0 var(--fill); }
 .parent-list .path { display: block; color: var(--muted); font-size: 12px; }
+/* Подсказки #родитель под полем ввода */
+.hash-pop {
+  position: fixed; z-index: 50; max-height: 280px; padding: 6px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 10px;
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.35);
+}
+.hash-pop[hidden] { display: none; }
 .wizard-error { color: var(--danger); min-height: 1.2em; margin: 8px 0 0; font-size: 14px; }
 .wizard-nav { display: flex; align-items: center; gap: 8px; margin-top: 6px; }
 .wizard-nav .spacer { flex: 1; }

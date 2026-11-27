@@ -194,6 +194,8 @@ function startRename(task, title) {
   window.getSelection()?.removeAllRanges();
   const input = el("input", "rename-input");
   input.value = task.title;
+  input.dataset.hash = "";
+  input.hashExclude = () => subtreeIds(task);
   title.replaceWith(input);
   input.focus();
   input.select();
