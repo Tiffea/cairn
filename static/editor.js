@@ -13,6 +13,8 @@ const criteriaInput = document.getElementById("editor-criteria");
 const priorityInput = document.getElementById("editor-priority");
 const repeatInput = document.getElementById("editor-repeat");
 const dueInput = document.getElementById("editor-due");
+const dueAdd = document.getElementById("editor-due-add");
+const dueClear = document.getElementById("editor-due-clear");
 const VENDOR = "/static/vendor/toastui";
 
 let editorTask = null;
@@ -106,6 +108,7 @@ async function openEditor(task) {
   priorityInput.checked = Boolean(task.priority);
   repeatInput.value = task.repeat_target ?? "";
   dueInput.value = task.due_date ?? "";
+  showDue(Boolean(task.due_date));
   repeatInput.disabled = task.children.length > 0;
   spPicker.set(task.story_points);
   apPicker.set(task.actual_points ?? null);
@@ -159,6 +162,7 @@ titleInput.addEventListener("blur", async () => {
     spPicker.set(fresh.story_points);
     repeatInput.value = fresh.repeat_target ?? "";
     dueInput.value = fresh.due_date ?? "";
+    showDue(Boolean(fresh.due_date));
     renderLocation();
     setStatus(notes.length ? `Сохранено: ${notes.join(", ")}` : "Сохранено");
   } catch (err) {
@@ -182,8 +186,25 @@ criteriaInput.addEventListener("input", () => {
 // Приоритет: сохранить сразу
 priorityInput.addEventListener("change", () => scheduleSave({ priority: priorityInput.checked }));
 
-// Срок: дата или пусто
+// Срок: пока его нет — кнопка «+ срок» (пустое поле даты Safari рисует сегодняшним числом, это путает);
+// с датой — поле и ✕, чтобы убрать
+function showDue(has) {
+  dueAdd.hidden = has;
+  dueInput.hidden = !has;
+  dueClear.hidden = !has;
+}
+dueAdd.addEventListener("click", () => {
+  showDue(true);
+  dueInput.focus();
+  try { dueInput.showPicker(); } catch {}
+});
 dueInput.addEventListener("change", () => scheduleSave({ due_date: dueInput.value || null }));
+dueInput.addEventListener("blur", () => { if (!dueInput.value) showDue(false); });
+dueClear.addEventListener("click", () => {
+  dueInput.value = "";
+  showDue(false);
+  scheduleSave({ due_date: null });
+});
 
 // Повторов: пусто — обычная задача, 2–100 — мультизадача
 repeatInput.addEventListener("change", () => {

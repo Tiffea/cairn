@@ -148,7 +148,11 @@
         <label class="prop-label" for="editor-priority">Приоритет</label>
         <input type="checkbox" class="switch" id="editor-priority">
         <label class="prop-label" for="editor-due">Срок</label>
-        <input type="date" id="editor-due" class="due-input">
+        <div class="due-field">
+          <button type="button" id="editor-due-add" class="due-add">+ срок</button>
+          <input type="date" id="editor-due" class="due-input">
+          <button type="button" id="editor-due-clear" class="due-clear" title="Убрать срок">✕</button>
+        </div>
         <label class="prop-label" for="editor-repeat" title="Мультизадача: сколько раз сделать (пусто — обычная задача)">Повторов</label>
         <input type="number" id="editor-repeat" min="2" max="100" placeholder="—" class="repeat-input">
       </div>

@@ -582,6 +582,11 @@ body.sidebar .graph-panel { top: 16px; }
 .due-badge.overdue { color: var(--soft-red); }
 /* «ещё N дней» (2–14 дней до срока) — глубокий синий */
 .due-badge.left { color: var(--deep-blue); }
+.due-field { display: flex; align-items: center; gap: 8px; }
+.due-field [hidden] { display: none; }
+.due-add, .due-clear { border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); font-size: 13px; }
+.due-add:hover { color: var(--fill); }
+.due-clear:hover { color: var(--soft-red); }
 .due-input { padding: 1px 6px; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; color-scheme: inherit; }
 
 /* Значок копилки у milestone в списке */
