@@ -15,7 +15,10 @@ server = MCPServer(
         "Cairn — личный трекер прогресса. Дерево: milestone → проекты → подпроекты → задачи. "
         "Вес задачи — оценка 1–5 (по умолчанию 1); процент считается по закрытым листьям. "
         "Закрытие листа кладёт его вес в копилку milestone, на неё покупаются награды. "
-        "Прежде чем добавлять или закрывать задачи, посмотри дерево, чтобы взять правильный id."
+        "У каждого milestone есть канбан-доска: колонки с лимитами, на доску берутся только задачи без подзадач "
+        "и только со сроком; колонка «выполненные» закрывает задачу. "
+        "Прежде чем добавлять или закрывать задачи, посмотри дерево (get_tree) или найди задачу (find_tasks), "
+        "чтобы взять правильный id."
     ),
 )
 
@@ -27,7 +30,8 @@ def call(method, path, body=None):
                                  headers={"Content-Type": "application/json"})
     try:
         with urllib.request.urlopen(req, timeout=10) as resp:
-            return resp.status, json.load(resp)
+            raw = resp.read()
+            return resp.status, json.loads(raw) if raw else {}
     except urllib.error.HTTPError as err:
         try:
             payload = json.load(err)
@@ -166,12 +170,186 @@ def list_rewards(milestone_id: int) -> str:
     points = ok(*call("GET", f"/milestones/{milestone_id}/points"))
     rewards = ok(*call("GET", f"/milestones/{milestone_id}/rewards"))
     lines = [f"Баланс: {points['balance']}", "Награды:"]
-    lines += [f"- {r['title']}: {r['cost']} ({'хватает' if r['affordable'] else 'не хватает'})" for r in rewards] or ["- нет"]
+    lines += [f"- {r['title']} (id {r['id']}): {r['cost']} ({'хватает' if r['affordable'] else 'не хватает'})"
+              for r in rewards] or ["- нет"]
     lines.append("Последние движения:")
     for h in points["history"][:10]:
         what = h["task_title"] or h["reward_title"] or "удалено"
         lines.append(f"- {h['amount']:+d} {h['reason']}: {what} ({h['created_at']} UTC)")
     return "\n".join(lines)
+
+
+@server.tool()
+def reopen_task(task_id: int) -> str:
+    """Открыть закрытую задачу снова (закрытые предки тоже открываются, баллы за неё списываются)."""
+    task = ok(*call("POST", f"/tasks/{task_id}/reopen"))
+    return f"Задача «{task['title']}» (id {task['id']}) снова открыта."
+
+
+@server.tool(annotations=ToolAnnotations(destructive_hint=True))
+def delete_task(task_id: int) -> str:
+    """Удалить задачу вместе со всеми подзадачами — безвозвратно. Перед вызовом подтверди у пользователя."""
+    result = ok(*call("DELETE", f"/tasks/{task_id}"))
+    return f"Удалено задач: {result['deleted']}."
+
+
+# Все задачи плоским списком: (задача, путь из названий предков, milestone)
+def all_tasks():
+    result = []
+    def walk(task, path, milestone):
+        result.append((task, path, milestone))
+        for child in task["children"]:
+            walk(child, [*path, task["title"]], milestone)
+    for m in ok(*call("GET", "/milestones")):
+        walk(ok(*call("GET", f"/tasks/{m['id']}/tree")), [], m["title"])
+    return result
+
+
+def task_line(task, path):
+    extra = []
+    if task.get("due_date"):
+        extra.append(f"срок {task['due_date']}")
+    if task.get("priority"):
+        extra.append("приоритет")
+    if task.get("board_column_id"):
+        extra.append(f"на доске, колонка {task['board_column_id']}")
+    where = " › ".join(path) or "milestone"
+    mark = "x" if task["status"] == "done" else " "
+    return f"- [{mark}] {task['title']} (id {task['id']}, {task['weight']} SP; {where}{'; ' + ', '.join(extra) if extra else ''})"
+
+
+@server.tool(annotations=ToolAnnotations(read_only_hint=True))
+def find_tasks(query: str, include_done: bool = False) -> str:
+    """Найти задачи по части названия во всех milestones. include_done — показывать и закрытые."""
+    q = query.strip().lower()
+    found = [(t, p) for t, p, _ in all_tasks()
+             if q in t["title"].lower() and (include_done or t["status"] == "open")]
+    return "\n".join(task_line(t, p) for t, p in found[:50]) or "Ничего не найдено."
+
+
+@server.tool(annotations=ToolAnnotations(read_only_hint=True))
+def due_tasks(days: int = 14) -> str:
+    """Открытые задачи со сроком: просроченные и те, что истекают в ближайшие days дней, по порядку срока."""
+    from datetime import date, timedelta
+    limit = (date.today() + timedelta(days=days)).isoformat()
+    found = sorted(((t, p) for t, p, _ in all_tasks()
+                    if t["status"] == "open" and t.get("due_date") and t["due_date"] <= limit),
+                   key=lambda item: item[0]["due_date"])
+    today = date.today().isoformat()
+    lines = [("ПРОСРОЧЕНО " if t["due_date"] < today else "") + task_line(t, p)[2:] for t, p in found]
+    return "\n".join(f"- {line}" for line in lines) or f"Нет задач со сроком в ближайшие {days} дн."
+
+
+# --- Канбан ---
+
+@server.tool(annotations=ToolAnnotations(read_only_hint=True))
+def get_board(milestone_id: int) -> str:
+    """Канбан-доска milestone: колонки (id, лимит, «выполненные») и карточки в них по порядку."""
+    board = ok(*call("GET", f"/milestones/{milestone_id}/board"))
+    lines = [f"Доска «{board['milestone']['title']}»:"]
+    for c in board["columns"]:
+        limit = f"{c['count']}/{c['wip_limit']}" if c["wip_limit"] else str(c["count"])
+        lines.append(f"## {c['title']} (колонка id {c['id']}, задач {limit}{', выполненные' if c['is_done'] else ''})")
+        for t in c["tasks"]:
+            path = " › ".join(t["path"])
+            lines.append(f"- {t['title']} (id {t['id']}, срок {t['due_date']}{'; ' + path if path else ''})")
+    return "\n".join(lines)
+
+
+@server.tool()
+def board_put(task_id: int, column_id: int, index: int | None = None, due_date: str | None = None) -> str:
+    """Поставить задачу на доску или переставить в другую колонку. index — место в колонке (0 — наверх,
+    без него — в конец). Нужна задача без подзадач со сроком: если срока нет, передай due_date (ГГГГ-ММ-ДД).
+    В колонку «выполненные» — задача закрывается; из неё обратно — открывается."""
+    if due_date:
+        ok(*call("PATCH", f"/tasks/{task_id}", {"due_date": due_date}))
+    body = {"column_id": column_id} | ({"index": index} if index is not None else {})
+    board = ok(*call("POST", f"/tasks/{task_id}/board", body))
+    column = next(c for c in board["columns"] if c["id"] == column_id)
+    return f"Задача id {task_id} в колонке «{column['title']}» (всего в колонке: {column['count']})."
+
+
+@server.tool()
+def board_remove(task_id: int) -> str:
+    """Убрать задачу с доски (в списке она остаётся)."""
+    ok(*call("DELETE", f"/tasks/{task_id}/board"))
+    return f"Задача id {task_id} убрана с доски."
+
+
+@server.tool()
+def board_column_add(milestone_id: int, title: str, wip_limit: int | None = None, is_done: bool = False) -> str:
+    """Добавить колонку в конец доски. wip_limit — сколько задач максимум; is_done — колонка выполненных
+    (у доски такая одна — с прежней отметка снимется)."""
+    body = {"title": title, "is_done": is_done} | ({"wip_limit": wip_limit} if wip_limit else {})
+    column = ok(*call("POST", f"/milestones/{milestone_id}/columns", body))
+    return f"Колонка «{column['title']}» добавлена (id {column['id']})."
+
+
+@server.tool()
+def board_column_update(column_id: int, title: str | None = None, wip_limit: int | None = None,
+                        is_done: bool | None = None) -> str:
+    """Изменить колонку: название, лимит (0 — убрать лимит), колонка выполненных."""
+    body = {}
+    if title is not None:
+        body["title"] = title
+    if wip_limit is not None:
+        body["wip_limit"] = wip_limit or None
+    if is_done is not None:
+        body["is_done"] = is_done
+    if not body:
+        raise ToolError("Нечего менять — передай хотя бы одно поле.")
+    column = ok(*call("PATCH", f"/columns/{column_id}", body))
+    return f"Колонка «{column['title']}» (id {column_id}) изменена: {', '.join(body)}."
+
+
+@server.tool(annotations=ToolAnnotations(destructive_hint=True))
+def board_column_delete(column_id: int) -> str:
+    """Удалить колонку; её задачи уходят с доски, но остаются в списке."""
+    ok(*call("DELETE", f"/columns/{column_id}"))
+    return f"Колонка id {column_id} удалена."
+
+
+@server.tool()
+def board_columns_order(milestone_id: int, column_ids: list[int]) -> str:
+    """Переставить колонки: column_ids — все колонки доски в новом порядке слева направо."""
+    board = ok(*call("POST", f"/milestones/{milestone_id}/columns/order", {"ids": column_ids}))
+    return "Порядок: " + " → ".join(c["title"] for c in board["columns"])
+
+
+# --- Награды ---
+
+@server.tool()
+def reward_add(milestone_id: int, title: str, cost: int) -> str:
+    """Добавить награду в копилку milestone: название и цена в баллах (многоразовая)."""
+    reward = ok(*call("POST", f"/milestones/{milestone_id}/rewards", {"title": title, "cost": cost}))
+    return f"Награда «{reward['title']}» за {reward['cost']} (id {reward['id']})."
+
+
+@server.tool()
+def reward_update(reward_id: int, title: str | None = None, cost: int | None = None) -> str:
+    """Изменить награду: название и/или цену."""
+    body = {k: v for k, v in (("title", title), ("cost", cost)) if v is not None}
+    if not body:
+        raise ToolError("Нечего менять — передай title или cost.")
+    reward = ok(*call("PATCH", f"/rewards/{reward_id}", body))
+    return f"Награда «{reward['title']}» теперь стоит {reward['cost']}."
+
+
+@server.tool(annotations=ToolAnnotations(destructive_hint=True))
+def reward_delete(reward_id: int) -> str:
+    """Удалить награду (прошлые покупки в истории остаются)."""
+    ok(*call("DELETE", f"/rewards/{reward_id}"))
+    return f"Награда id {reward_id} удалена."
+
+
+@server.tool()
+def reward_claim(reward_id: int) -> str:
+    """Забрать награду: списать её цену из копилки. Если баллов не хватает — ошибка с балансом."""
+    status, payload = call("POST", f"/rewards/{reward_id}/claim")
+    if status == 409:
+        raise ToolError(f"Не хватает баллов: есть {payload['balance']}, нужно {payload['cost']}.")
+    result = ok(status, payload)
+    return f"Забрана «{result['reward']['title']}». Осталось баллов: {result['balance']}."
 
 
 if __name__ == "__main__":

@@ -93,7 +93,10 @@ claude mcp add cairn --transport stdio --scope user \
   -- "$PWD/.venv/bin/python" "$PWD/mcp_server.py"
 ```
 
-Инструменты: `list_milestones`, `get_tree`, `add_task`, `update_task`, `move_task`, `close_task`, `add_repeat`, `list_rewards`.
+Инструменты:
+- задачи: `list_milestones`, `get_tree`, `find_tasks`, `due_tasks`, `add_task`, `update_task`, `move_task`, `close_task`, `reopen_task`, `add_repeat`, `delete_task`;
+- канбан: `get_board`, `board_put`, `board_remove`, `board_column_add`, `board_column_update`, `board_column_delete`, `board_columns_order`;
+- копилка: `list_rewards`, `reward_add`, `reward_update`, `reward_delete`, `reward_claim`.
 
 ## Разработка
 
