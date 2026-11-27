@@ -189,6 +189,31 @@ function renderCheck(task) {
   return check;
 }
 
+// Переименование в списке: название становится полем; Enter или уход с поля — сохранить, Esc — отменить
+function startRename(task, title) {
+  window.getSelection()?.removeAllRanges();
+  const input = el("input", "rename-input");
+  input.value = task.title;
+  title.replaceWith(input);
+  input.focus();
+  input.select();
+  let finished = false;
+  const finish = (save) => {
+    if (finished) return;
+    finished = true;
+    const value = input.value.trim();
+    if (!save || !value || value === task.title) { input.replaceWith(title); return; }
+    title.textContent = value;
+    input.replaceWith(title);
+    act(() => api(`/tasks/${task.id}`, { method: "PATCH", body: { title: value } }));
+  };
+  input.addEventListener("keydown", (event) => {
+    if (event.key === "Enter") { event.preventDefault(); finish(true); }
+    if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); finish(false); }
+  });
+  input.addEventListener("blur", () => finish(true));
+}
+
 // Задача, у которой строка действий закреплена открытой (после клика по ней); снимается, когда мышь уходит
 let pinnedActionsId = null;
 document.addEventListener("pointermove", (event) => {
@@ -295,6 +320,10 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   if (depth === 0) titleCell.append(renderPointsBadge(task));
   if (repeats) titleCell.append(renderRepeat(task, repeats));
   if (task.due_date) titleCell.append(renderDue(task));
+  // Двойной клик по пустому месту после названия — переименовать прямо в списке
+  titleCell.addEventListener("dblclick", (event) => {
+    if (event.target === titleCell) startRename(task, title);
+  });
   // У листа процент всегда 0 или 100 — его заменяет кружок; место остаётся пустым
   const percent = el("span", "percent",
     checklist ? `${Math.round((checklist.done / checklist.total) * 100)}%` : formatPercent(task.percent));
