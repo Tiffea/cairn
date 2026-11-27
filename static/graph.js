@@ -301,7 +301,8 @@ function nodeLabel(task, hidden, full = false) {
   if (shortNames && !full && title.length > SHORT_NAME_LENGTH) title = `${title.slice(0, SHORT_NAME_LENGTH).trimEnd()}…`;
   if (hidden) title = `${title} (+${hidden})`;
   // «Показать сроки»: второй строкой — сколько осталось (у открытых задач со сроком)
-  if (showDueOnGraph && task.due_date && task.status !== "done") title += `\n${dueInDays(task.due_date)}`;
+  // строка срока в <i> — рисуется своим (жёлтым) цветом, см. font.ital
+  if (showDueOnGraph && task.due_date && task.status !== "done") title += `\n<i>${dueInDays(task.due_date)}</i>`;
   return title;
 }
 
@@ -347,7 +348,7 @@ function toVisNode({ task, depth, maxW }) {
     label: heightOf(task) < labelLevels ? nodeLabel(task, hidden) : "",
     size: nodeSize(task, look) * nodeScale,
     color: solidColor(look.color),
-    font: { color: cssVar("--muted") },
+    font: { color: cssVar("--muted"), multi: "html", ital: { color: cssVar("--due-yellow"), mod: "" } },
     shape: custom ? "custom" : "dot",
     ctxRenderer: custom ? drawCustomNode : undefined,
   };
@@ -359,7 +360,7 @@ let ringNodes = false;
 let progressRings = false;
 let renderColors = {};
 function cacheRenderColors() {
-  renderColors = { bg: cssVar("--bg"), bar: cssVar("--bar"), fill: cssVar("--fill") };
+  renderColors = { bg: cssVar("--bg"), bar: cssVar("--bar"), fill: cssVar("--fill"), dueYellow: cssVar("--due-yellow") };
 }
 // Одна функция на все узлы: задачу и настройки читает в момент отрисовки (vis не всегда заменяет функцию узла)
 function drawCustomNode({ ctx, id, x, y, style, label }) {
@@ -411,7 +412,12 @@ function drawCustomNode({ ctx, id, x, y, style, label }) {
       ctx.textAlign = "center";
       ctx.textBaseline = "top";
       const top = y + r + (pct !== null ? r * 0.5 + 6 : 4);
-      String(label).split("\n").forEach((line, i) => ctx.fillText(line, x, top + i * size * 1.2));
+      // строка в <i>…</i> — срок, жёлтым
+      String(label).split("\n").forEach((line, i) => {
+        const due = /^<i>(.*)<\/i>$/.exec(line);
+        ctx.fillStyle = due ? renderColors.dueYellow : (font.color ?? renderColors.bar);
+        ctx.fillText(due ? due[1] : line, x, top + i * size * 1.2);
+      });
     },
     nodeDimensions: { width: 2 * r, height: 2 * r },
   };

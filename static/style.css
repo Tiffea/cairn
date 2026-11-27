@@ -16,6 +16,7 @@
   --priority: #d9774b;
   --soft-red: #e8807f;
   --deep-blue: #5b8cf2;
+  --due-yellow: #e5c07b;
   color-scheme: dark;
 }
 
@@ -37,6 +38,7 @@
   --priority: #b5532a;
   --soft-red: #d4615f;
   --deep-blue: #2348a8;
+  --due-yellow: #9a7410;
   color-scheme: light;
 }
 
