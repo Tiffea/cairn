@@ -49,6 +49,8 @@ CREATE TABLE IF NOT EXISTS board_columns (
     position      INTEGER NOT NULL DEFAULT 0,
     wip_limit     INTEGER CHECK (wip_limit IS NULL OR wip_limit > 0),
     is_done       INTEGER NOT NULL DEFAULT 0 CHECK (is_done IN (0, 1)),
+    -- Роль: topic — сюда встаёт взятая задача с подзадачами, children — сюда её подзадачи
+    role          TEXT CHECK (role IS NULL OR role IN ('topic', 'children')),
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))
 );
 

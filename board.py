@@ -5,8 +5,10 @@ from db import get_db
 
 bp = Blueprint("board", __name__, url_prefix="/api")
 
-# Колонки новой доски: три рабочие и «Готово» (закрытые задачи)
-DEFAULT_COLUMNS = (("Сегодня", 0), ("Эта неделя", 0), ("Менее релевантно", 0), ("Готово", 1))
+# Колонки новой доски: (название, «выполненные», роль). Взятая задача с подзадачами встаёт в «Тему»,
+# её подзадачи — в «Эту неделю»
+DEFAULT_COLUMNS = (("Сегодня", 0, None), ("Эта неделя", 0, "children"), ("Тема", 0, "topic"), ("Готово", 1, None))
+ROLES = ("topic", "children")
 
 # Поля задачи на карточке
 CARD_FIELDS = ("id", "title", "status", "priority", "story_points", "actual_points", "due_date",
@@ -20,6 +22,19 @@ WITH RECURSIVE up(id, parent_id, title, depth) AS (
     SELECT t.id, t.parent_id, t.title, u.depth + 1 FROM tasks t JOIN up u ON t.id = u.parent_id
 )
 SELECT title FROM up WHERE depth > 0 AND parent_id IS NOT NULL ORDER BY depth DESC
+"""
+
+# Есть ли у задачи внуки (такую на доску взять нельзя)
+GRANDCHILD_SQL = "SELECT 1 FROM tasks c JOIN tasks g ON g.parent_id = c.id WHERE c.parent_id = ? LIMIT 1"
+
+# Закрыть ветку целиком
+CLOSE_BRANCH_SQL = """
+WITH RECURSIVE sub AS (
+    SELECT id FROM tasks WHERE id = ?
+    UNION ALL
+    SELECT t.id FROM tasks t JOIN sub s ON t.parent_id = s.id
+)
+UPDATE tasks SET status = 'done', done_at = datetime('now') WHERE id IN (SELECT id FROM sub) AND status = 'open'
 """
 
 # Задачи ветки, которые стоят на доске
@@ -57,9 +72,9 @@ def ensure_columns(db, milestone_id):
     if db.execute("SELECT 1 FROM board_columns WHERE milestone_id = ?", (milestone_id,)).fetchone():
         return
     with db:
-        for position, (title, is_done) in enumerate(DEFAULT_COLUMNS):
-            db.execute("INSERT INTO board_columns (milestone_id, title, position, is_done) VALUES (?, ?, ?, ?)",
-                       (milestone_id, title, position, is_done))
+        for position, (title, is_done, role) in enumerate(DEFAULT_COLUMNS):
+            db.execute("INSERT INTO board_columns (milestone_id, title, position, is_done, role) VALUES (?, ?, ?, ?, ?)",
+                       (milestone_id, title, position, is_done, role))
 
 
 def columns_of(db, milestone_id):
@@ -77,9 +92,33 @@ def board_payload(db, milestone_id):
                            (column["id"],)).fetchall()
         columns.append({**dict(column), "is_done": bool(column["is_done"]), "count": len(cards), "tasks": [
             {**{key: card[key] for key in CARD_FIELDS},
-             "path": [row["title"] for row in db.execute(PATH_SQL, (card["id"],))]}
+             "path": [row["title"] for row in db.execute(PATH_SQL, (card["id"],))],
+             **children_stats(db, card["id"])}
             for card in cards]})
     return {"milestone": {"id": milestone["id"], "title": milestone["title"]}, "columns": columns}
+
+
+# У карточки-темы: сколько подзадач и сколько из них закрыто
+def children_stats(db, task_id):
+    row = db.execute("SELECT COUNT(*), SUM(status = 'done') FROM tasks WHERE parent_id = ?", (task_id,)).fetchone()
+    return {"children": row[0], "children_done": row[1] or 0}
+
+
+def column_by_role(db, milestone_id, role):
+    return db.execute("SELECT * FROM board_columns WHERE milestone_id = ? AND role = ? ORDER BY position LIMIT 1",
+                      (milestone_id, role)).fetchone()
+
+
+def done_column(db, milestone_id):
+    return db.execute("SELECT * FROM board_columns WHERE milestone_id = ? AND is_done = 1 LIMIT 1",
+                      (milestone_id,)).fetchone()
+
+
+def room_left(db, column, coming):
+    if not column["wip_limit"]:
+        return True
+    count = db.execute("SELECT COUNT(*) FROM tasks WHERE board_column_id = ?", (column["id"],)).fetchone()[0]
+    return count + coming <= column["wip_limit"]
 
 
 # Поставить задачу в колонку на место index (по умолчанию — в конец), перенумеровав колонку
@@ -130,6 +169,8 @@ def check_column(data, partial):
         return "wip_limit должен быть целым числом от 1 или null"
     if "is_done" in data and not isinstance(data["is_done"], bool):
         return "is_done должен быть true или false"
+    if data.get("role") is not None and data["role"] not in ROLES:
+        return "role должен быть topic, children или null"
     return None
 
 
@@ -178,6 +219,12 @@ def update_column(column_id):
             db.execute("UPDATE board_columns SET is_done = 0 WHERE milestone_id = ?", (column["milestone_id"],))
         if "is_done" in data:
             db.execute("UPDATE board_columns SET is_done = ? WHERE id = ?", (int(data["is_done"]), column_id))
+        if "role" in data:
+            # у доски каждая роль — у одной колонки
+            if data["role"]:
+                db.execute("UPDATE board_columns SET role = NULL WHERE milestone_id = ? AND role = ?",
+                           (column["milestone_id"], data["role"]))
+            db.execute("UPDATE board_columns SET role = ? WHERE id = ?", (data["role"], column_id))
     return dict(get_column(db, column_id))
 
 
@@ -207,8 +254,10 @@ def delete_column(column_id):
     return "", 204
 
 
-# Поставить задачу на доску или переставить: только лист своего milestone, со сроком, в пределах лимита.
-# В колонку «готово» — задача закрывается (баллы); из неё в рабочую — открывается снова
+# Поставить задачу на доску или переставить. Брать можно задачу без внуков и со сроком.
+# Задача с подзадачами, которой ещё нет на доске, встаёт в колонку тем, а её подзадачи — в колонку
+# подзадач (без срока получают срок темы). В колонку «выполненные» — ветка закрывается (баллы);
+# из неё в рабочую — открывается снова
 @bp.post("/tasks/<int:task_id>/board")
 def put_on_board(task_id):
     db = get_db()
@@ -222,27 +271,52 @@ def put_on_board(task_id):
     if index is not None and type(index) is not int:
         return bad_request("index должен быть числом")
     column = get_column(db, column_id)
-    if task["parent_id"] is None or db.execute("SELECT 1 FROM tasks WHERE parent_id = ?", (task_id,)).fetchone():
-        return bad_request("на доску можно взять только задачу без подзадач")
-    if points.milestone_of(db, task_id) != column["milestone_id"]:
+    milestone_id = column["milestone_id"]
+    if task["parent_id"] is None:
+        return bad_request("milestone на доску не берётся")
+    if points.milestone_of(db, task_id) != milestone_id:
         return bad_request("колонка с доски другого milestone")
+    if db.execute(GRANDCHILD_SQL, (task_id,)).fetchone():
+        return bad_request("на доску можно взять задачу, у подзадач которой нет своих подзадач")
     if not task["due_date"]:
         return bad_request("чтобы взять задачу на доску, поставь ей срок", need_due=True)
-    if column["wip_limit"] and task["board_column_id"] != column_id:
-        count = db.execute("SELECT COUNT(*) FROM tasks WHERE board_column_id = ?", (column_id,)).fetchone()[0]
-        if count >= column["wip_limit"]:
-            return {"error": f"в колонке «{column['title']}» уже {count} из {column['wip_limit']}",
-                    "limit": True}, 409
+
+    children = db.execute("SELECT * FROM tasks WHERE parent_id = ? ORDER BY position, id", (task_id,)).fetchall()
+    new_topic = bool(children) and task["board_column_id"] is None
+    kids_column = None
+    if new_topic:
+        column = column_by_role(db, milestone_id, "topic")
+        kids_column = column_by_role(db, milestone_id, "children")
+        if column is None or kids_column is None:
+            return bad_request("на доске нужны колонка тем и колонка подзадач — назначь их в меню колонки (⋯)")
+        coming = sum(1 for kid in children if kid["board_column_id"] is None and kid["status"] == "open")
+        if not room_left(db, kids_column, coming):
+            return {"error": f"в «{kids_column['title']}» не хватит места для {coming} подзадач", "limit": True}, 409
+    if task["board_column_id"] != column["id"] and not room_left(db, column, 1):
+        return {"error": f"в колонке «{column['title']}» уже {column['wip_limit']} из {column['wip_limit']}",
+                "limit": True}, 409
 
     with db:
-        place(db, task_id, column_id, index)
+        place(db, task_id, column["id"], index)
+        if new_topic:
+            done = done_column(db, milestone_id)
+            for kid in children:
+                if kid["board_column_id"] is not None:
+                    continue
+                if not kid["due_date"]:
+                    db.execute("UPDATE tasks SET due_date = ? WHERE id = ?", (task["due_date"], kid["id"]))
+                if kid["status"] == "open":
+                    place(db, kid["id"], kids_column["id"])
+                elif done:
+                    place(db, kid["id"], done["id"])
         if column["is_done"] and task["status"] == "open":
             leaves = points.open_leaves(db, task_id)
-            db.execute("UPDATE tasks SET status = 'done', done_at = datetime('now') WHERE id = ?", (task_id,))
+            db.execute(CLOSE_BRANCH_SQL, (task_id,))
             points.credit(db, leaves)
+            after_close(db, task_id)
         elif not column["is_done"] and task["status"] == "done":
             points.reopen_chain(db, task_id)
-    return board_payload(db, column["milestone_id"])
+    return board_payload(db, milestone_id)
 
 
 # Убрать задачу с доски (задача остаётся в списке)

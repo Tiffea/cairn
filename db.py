@@ -33,6 +33,7 @@ NEW_COLUMNS = [
     ("tasks", "due_date", "TEXT"),
     ("tasks", "board_column_id", "INTEGER REFERENCES board_columns(id) ON DELETE SET NULL"),
     ("tasks", "board_position", "INTEGER NOT NULL DEFAULT 0"),
+    ("board_columns", "role", "TEXT CHECK (role IS NULL OR role IN ('topic', 'children'))"),
 ]
 
 
@@ -43,6 +44,7 @@ def init_db():
     migrate(db)
     migrate_scale(db, current_app.config["DATABASE"])
     migrate_default_points(db)
+    migrate_topic_column(db)
 
 
 # Дописать в старую базу колонки, которых в ней ещё нет
@@ -61,6 +63,16 @@ def migrate_default_points(db):
         return
     db.execute("UPDATE tasks SET story_points = 1 WHERE story_points = 0 AND parent_id IS NOT NULL")
     db.execute("PRAGMA user_version = 1")
+    db.commit()
+
+
+# Разово (версия 2): «Менее релевантно» → «Тема» с ролью topic, «Эта неделя» получает роль children
+def migrate_topic_column(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 2:
+        return
+    db.execute("UPDATE board_columns SET title = 'Тема', role = 'topic' WHERE title = 'Менее релевантно'")
+    db.execute("UPDATE board_columns SET role = 'children' WHERE title = 'Эта неделя'")
+    db.execute("PRAGMA user_version = 2")
     db.commit()
 
 

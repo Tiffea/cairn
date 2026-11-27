@@ -57,3 +57,19 @@ def test_migrate_default_points(tmp_path):
     create_app(path)
     assert db.execute("SELECT story_points FROM tasks WHERE id = 2").fetchone() == (0,)
     assert app
+
+
+# Разовая миграция v2: «Менее релевантно» → «Тема» (topic), «Эта неделя» — children
+def test_migrate_topic_column(tmp_path):
+    path = tmp_path / "db.db"
+    client = create_app(path).test_client()
+    client.post("/api/tasks", json={"title": "M"})
+    db = sqlite3.connect(path)
+    db.execute("DELETE FROM board_columns")
+    db.executemany("INSERT INTO board_columns (milestone_id, title, position) VALUES (1, ?, ?)",
+                   [("Сегодня", 0), ("Эта неделя", 1), ("Менее релевантно", 2)])
+    db.execute("PRAGMA user_version = 1")
+    db.commit()
+    create_app(path)
+    assert db.execute("SELECT title, role FROM board_columns ORDER BY position").fetchall() == [
+        ("Сегодня", None), ("Эта неделя", "children"), ("Тема", "topic")]

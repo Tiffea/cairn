@@ -146,8 +146,6 @@ def create_task():
              story_points, position))
         if parent_id is not None:
             points.reopen_chain(db, parent_id)
-            # родитель стал задачей с подзадачами — на доске ему больше не место
-            db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ?", (parent_id,))
 
     task = db.execute("SELECT * FROM tasks WHERE id = ?", (cur.lastrowid,)).fetchone()
     return dict(task), 201
@@ -297,8 +295,6 @@ def move_task(task_id):
                    (parent_id, position, task_id))
         if parent_id is not None and any(row["status"] == "open" for row in subtree):
             points.reopen_chain(db, parent_id)
-        if parent_id is not None:
-            db.execute("UPDATE tasks SET board_column_id = NULL WHERE id = ?", (parent_id,))
         # ушла в другой milestone (или сама стала им) — доска старого milestone её не держит
         if parent_id is None or points.milestone_of(db, task_id) != old_milestone:
             db.execute(SUBTREE_CTE + "UPDATE tasks SET board_column_id = NULL WHERE id IN (SELECT id FROM sub)",
