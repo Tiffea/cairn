@@ -336,9 +336,19 @@ function openMaterialMenu(item, x, y) {
     if (multiline) input.rows = 2;
     input.placeholder = placeholder;
     input.value = item[key] ?? "";
-    input.addEventListener("change", () => {
+    let saved = false;
+    const commit = () => {
+      if (saved) return;
       if (key === "title" && !input.value.trim()) { input.value = item.title; return; }
-      if (input.value.trim() !== (item[key] ?? "")) save({ [key]: input.value });
+      if (input.value.trim() !== (item[key] ?? "")) { saved = true; save({ [key]: input.value }); }
+    };
+    input.addEventListener("change", commit);
+    // Enter — сохранить и закрыть меню (в заметке новая строка — Shift+Enter)
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter" || event.shiftKey || event.isComposing) return;
+      event.preventDefault();
+      commit();
+      closeMaterialMenu();
     });
     return input;
   };
