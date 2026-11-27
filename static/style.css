@@ -100,6 +100,10 @@
 
 * { box-sizing: border-box; }
 
+/* Размер текста: масштаб основных экранов (граф и всплывающие меню не масштабируются — у них своя геометрия) */
+:root { --ui-zoom: 1; }
+header, #view-list, #view-settings, #view-board, #view-materials, .editor-inner, .compact-bar { zoom: var(--ui-zoom); }
+
 body {
   margin: 0;
   display: flex;

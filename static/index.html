@@ -10,6 +10,8 @@
     try {
       document.documentElement.dataset.theme = localStorage.getItem("theme")
         || (matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark");
+      const zoom = Number(localStorage.getItem("uiZoom"));
+      if (zoom) document.documentElement.style.setProperty("--ui-zoom", zoom);
       const palette = localStorage.getItem("palette");
       if (palette === "nord") document.documentElement.dataset.palette = palette;
     } catch {}
@@ -109,6 +111,13 @@
       <div class="settings-row">
         <div class="settings-name">Режим</div>
         <div id="mode-picker"></div>
+      </div>
+      <div class="settings-row">
+        <div>
+          <div class="settings-name">Размер текста</div>
+          <div class="settings-text">Панель, список, канбан, материалы, редактор. Граф масштабируется колесом.</div>
+        </div>
+        <div id="zoom-picker"></div>
       </div>
     </section>
     <section class="settings-section">

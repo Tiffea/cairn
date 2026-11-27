@@ -55,7 +55,9 @@ function maxWeight(tree) {
 // Вид узла: законченные — тёмно-зелёные, приоритетные — цвет приоритета, milestone — светло-серый, задачи — серые; k — доля веса для размера
 function nodeLook(task, depth, maxW) {
   const done = task.status === "done";
-  const color = done ? "--done" : task.priority ? "--priority" : depth === 0 ? "--stone" : "--node";
+  // Цвет: закрыта — зелёный, приоритет — оранжевый, сейчас на канбане — синий, иначе серый
+  const color = done ? "--done" : task.priority ? "--priority" : task.board_column_id ? "--deep-blue"
+    : depth === 0 ? "--stone" : "--node";
   const k = depth === 0 ? 1 : maxW ? Math.sqrt(task.weight) / Math.sqrt(maxW) : 0;
   return { color: cssVar(color), k, root: depth === 0 };
 }
@@ -645,6 +647,16 @@ function renderAppearance() {
   document.getElementById("mode-picker").replaceChildren(mode.element);
 }
 themeListeners.push(() => { if (document.getElementById("palette-picker")) renderAppearance(); });
+
+// Размер текста: масштаб интерфейса (кроме графа — у него свой зум); помнится в браузере
+const ZOOMS = [{ value: 0.9, label: "Мельче" }, { value: 1, label: "Обычный" },
+               { value: 1.15, label: "Крупнее" }, { value: 1.3, label: "Ещё крупнее" }];
+function applyZoom(value) {
+  document.documentElement.style.setProperty("--ui-zoom", value);
+  try { localStorage.setItem("uiZoom", value); } catch {}
+}
+const zoomPicker = createSegmented(document.getElementById("zoom-picker"), ZOOMS, applyZoom);
+zoomPicker.set(Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1);
 
 // Раскладка: панель закреплена слева (sidebar) или скрыта — компактный режим (compact).
 // На телефоне — всегда компактный, панель выдвигается поверх страницы. Выбор помнится; граф пересчитывает размер холста.
