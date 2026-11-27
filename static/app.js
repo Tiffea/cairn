@@ -664,8 +664,10 @@ function placeAddRows() {
 // «+» у задачи: открыть под ней строку новой подзадачи (у верхнего узла — просто курсор в постоянную строку)
 function openSubInput(parentId) {
   subInputParentId = parentId;
+  // Свёрнутую ветку разворачиваем, иначе строка ввода окажется внутри скрытых детей
   collapsed.delete(parentId);
   saveSet("collapsed", collapsed);
+  treeEl.querySelector(`.node[data-id="${parentId}"]`)?.classList.remove("collapsed");
   placeAddRows();
 }
 
