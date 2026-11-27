@@ -105,7 +105,8 @@ function textInput(container) {
 
 // --- Применение ---
 
-// Список: скрыть неподходящее; родители подходящих остаются (приглушённо) как путь.
+// Список: скрыть неподходящее; родители подходящих остаются (приглушённо) как путь,
+// подошедшая задача — вместе со всеми подзадачами.
 // Свёрнутые ветки при фильтре раскрыты, чтобы найденное было видно
 function applyListFilter() {
   const bar = document.getElementById("list-filter");
@@ -119,15 +120,16 @@ function applyListFilter() {
   }
   const keep = new Set();
   const match = new Set();
-  const walk = (task, depth) => {
+  // Подошедшая задача показывается со всеми своими подзадачами (inherited)
+  const walk = (task, depth, inherited) => {
+    const own = inherited || (depth > 0 && filterMatches(task));
     let any = false;
-    for (const child of task.children) any = walk(child, depth + 1) || any;
-    const own = depth > 0 && filterMatches(task);
+    for (const child of task.children) any = walk(child, depth + 1, own) || any;
     if (own) match.add(task.id);
     if (own || any) keep.add(task.id);
     return own || any;
   };
-  currentTrees.forEach((tree) => walk(tree, 0));
+  currentTrees.forEach((tree) => walk(tree, 0, false));
   nodes.forEach((n) => {
     const id = Number(n.dataset.id);
     n.classList.toggle("filter-hidden", !keep.has(id));
