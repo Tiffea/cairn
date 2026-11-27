@@ -582,6 +582,13 @@ body.sidebar .graph-panel { top: 16px; }
 .due-badge.overdue { color: var(--soft-red); }
 /* «ещё N дней» (2–14 дней до срока) — глубокий синий */
 .due-badge.left { color: var(--deep-blue); }
+/* Статус в редакторе: кнопка-переключатель; выполнена — цветом мха */
+.done-toggle {
+  border: 1px solid var(--line); border-radius: 999px; background: none; padding: 3px 12px;
+  cursor: pointer; color: var(--text); font-size: 13px;
+}
+.done-toggle:hover { border-color: var(--fill); }
+.done-toggle.is-done { border-color: var(--moss); color: var(--moss); }
 .due-field { display: flex; align-items: center; gap: 8px; }
 .due-field [hidden] { display: none; }
 .due-add, .due-clear { border: 0; background: none; padding: 2px 0; cursor: pointer; color: var(--muted); font-size: 13px; }

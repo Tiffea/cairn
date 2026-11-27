@@ -13,6 +13,7 @@ const criteriaInput = document.getElementById("editor-criteria");
 const priorityInput = document.getElementById("editor-priority");
 const repeatInput = document.getElementById("editor-repeat");
 const dueInput = document.getElementById("editor-due");
+const doneBtn = document.getElementById("editor-done");
 const dueAdd = document.getElementById("editor-due-add");
 const dueClear = document.getElementById("editor-due-clear");
 const VENDOR = "/static/vendor/toastui";
@@ -115,6 +116,7 @@ async function openEditor(task) {
   apPicker.setDisabled(task.children.length > 0);
   document.getElementById("editor-ap").title = task.children.length ? "У родителя вес считается по детям" : "";
   renderLocation();
+  renderDone();
   closeMovePop();
   setStatus("");
   editorEl.hidden = false;
@@ -185,6 +187,25 @@ criteriaInput.addEventListener("input", () => {
 
 // Приоритет: сохранить сразу
 priorityInput.addEventListener("change", () => scheduleSave({ priority: priorityInput.checked }));
+
+// Статус: «○ Отметить выполненной» / «✓ Выполнена» — закрыть (и выйти из редактора) или открыть снова
+function renderDone() {
+  const done = editorTask.status === "done";
+  doneBtn.classList.toggle("is-done", done);
+  doneBtn.textContent = done ? "✓ Выполнена" : "○ Отметить выполненной";
+  doneBtn.title = done ? "Открыть снова" : "Закрыть задачу";
+}
+doneBtn.addEventListener("click", async () => {
+  await flushSave();
+  await toggleDone(editorTask);
+  const found = findTask(currentTrees, editorTask.id);
+  if (!found) return;
+  editorTask = found.task;
+  // Закрыл задачу — редактор закрывается, возвращаемся к прежнему виду; открыл снова — остаёмся
+  if (editorTask.status === "done") return closeEditor();
+  renderDone();
+  setStatus("Открыта снова");
+});
 
 // Срок: пока его нет — кнопка «+ срок» (пустое поле даты Safari рисует сегодняшним числом, это путает);
 // с датой — поле и ✕, чтобы убрать

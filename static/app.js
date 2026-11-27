@@ -535,7 +535,7 @@ async function act(action) {
 
 // Закрыть/открыть; если внутри открытые — спросить про принудительное закрытие
 function toggleDone(task) {
-  act(async () => {
+  return act(async () => {
     if (task.status === "done") return api(`/tasks/${task.id}/reopen`, { method: "POST" });
     try {
       await api(`/tasks/${task.id}/close`, { method: "POST" });
