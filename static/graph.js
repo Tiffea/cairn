@@ -17,8 +17,6 @@ const TASK_MAX_SIZE = 16;
 const MILESTONE_MAX_SIZE = 22;
 const SETTLE_MAX_VELOCITY = 0.35;
 const SETTLE_MS = 4000;
-// Сколько шагов раскладки считать заранее при первом построении графа
-const STABILIZE_ITERATIONS = 1500;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let breathing = !reducedMotion;
 let prevStatus = null;
@@ -523,17 +521,16 @@ function updateView(view, starts) {
   syncData(view.edges, edges);
   if (view.needsFit && visible.length) {
     view.needsFit = false;
-    // Первое наполнение: раскладка считается заранее, без отрисовки (stabilize), и граф сразу показывается
-    // на месте и вписанным в экран (или подлетает к ожидаемой задаче). Ждать «успокоения» нельзя —
-    // при «Живом графе» физика не засыпает, и это событие не приходит
-    view.network.once("stabilizationIterationsDone", () => {
-      // скорость, набранная за предрасчёт, обнуляется — узлы не доезжают по инерции, а сразу стоят на месте
-      const velocities = view.network.physics.physicsBody.velocities;
-      for (const id of view.network.body.nodeIndices) if (velocities[id]) { velocities[id].x = 0; velocities[id].y = 0; }
+    // Первое наполнение: узлы разлетаются на глазах; на это время «живой» режим выключен (обычный порог),
+    // чтобы физика успокоилась, — тогда граф вписывается в экран (или подлетает к задаче) и «оживает»
+    view.unfolding = true;
+    view.network.setOptions({ physics: { minVelocity: 0.75 } });
+    view.network.once("stabilized", () => {
+      view.unfolding = false;
       if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
-      else view.network.fit({ animation: false });
+      else view.network.fit({ animation: { duration: 400 } });
+      applyIdlePhysics(view);
     });
-    view.network.stabilize(STABILIZE_ITERATIONS);
   }
 }
 
@@ -743,6 +740,7 @@ breathingInput.addEventListener("change", () => {
 // Порог «успокоения»: при «Живом графе» низкий — физика не засыпает и не просыпается рывками,
 // узлы плывут понемногу каждый кадр; без него — обычный, граф успокаивается и стоит
 function applyIdlePhysics(view) {
+  if (view.unfolding) return;
   view.network?.setOptions({ physics: { minVelocity: breathing ? 0.02 : 0.75 } });
 }
 
@@ -822,7 +820,7 @@ function breathStep(time) {
   requestAnimationFrame(breathStep);
   const network = graphView.network;
   if (!network || document.hidden || document.body.dataset.view !== "graph") return;
-  if (time < interactingUntil) return;
+  if (time < interactingUntil || graphView.unfolding) return;
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
   const ids = network.body.nodeIndices;
