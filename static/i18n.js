@@ -243,6 +243,9 @@ const EN = {
 
   // Копилка
   "баллов": "points",
+  "балл": ["point", "points"],
+  "Спишется: {n}. История останется.": "Will be written off: {n}. The history stays.",
+  "Спишется {n}.": "{n} will be written off.",
   "Списать все баллы копилки": "Write off all points",
   "Сбросить": "Reset",
   "Награды": "Rewards",
@@ -259,9 +262,7 @@ const EN = {
   "Наград пока нет — добавь первую ниже": "No rewards yet — add the first one below",
   "Закрой задачу — здесь появятся баллы": "Close a task — points will appear here",
   "Сбросить копилку «{title}»?": "Reset points of “{title}”?",
-  "Все {n} баллов спишутся, история останется.": "All {n} points will be written off, the history stays.",
   "Забрать «{title}»?": "Claim “{title}”?",
-  "Спишется {n} баллов.": "{n} points will be written off.",
   "Удалить награду «{title}»?": "Delete reward “{title}”?",
   "Прошлые покупки останутся в истории.": "Past claims stay in the history.",
 

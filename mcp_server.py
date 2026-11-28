@@ -174,7 +174,7 @@ def list_rewards(milestone_id: int) -> str:
               for r in rewards] or ["- нет"]
     lines.append("Последние движения:")
     for h in points["history"][:10]:
-        what = h["task_title"] or h["reward_title"] or "удалено"
+        what = "сброс копилки" if h["reason"] == "reset" else h["task_title"] or h["reward_title"] or "удалено"
         lines.append(f"- {h['amount']:+d} {h['reason']}: {what} ({h['created_at']} UTC)")
     return "\n".join(lines)
 

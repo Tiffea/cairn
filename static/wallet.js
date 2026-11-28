@@ -10,6 +10,11 @@ function formatWhen(utc) {
     { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
+// «балл / балла / баллов» по числу (по-английски point / points)
+function pointsWord(n) {
+  return plural(Math.abs(n), "балл", "балла", "баллов");
+}
+
 // Подпись строки истории по причине движения
 function historyText(item) {
   if (item.reason === "task_done") return item.task_title ?? t("удалённая задача");
@@ -45,6 +50,8 @@ async function loadWallet() {
   const id = walletMilestone.id;
   const [points, rewards] = await Promise.all([api(`/milestones/${id}/points`), api(`/milestones/${id}/rewards`)]);
   document.getElementById("wallet-balance").textContent = points.balance;
+  document.getElementById("wallet-balance-word").textContent = pointsWord(points.balance);
+  document.getElementById("wallet-reset").disabled = points.balance === 0;
   walletRewardsEl.replaceChildren(...rewards.map((r) => renderReward(r, points.balance)));
   if (!rewards.length) walletRewardsEl.append(el("li", "empty-line", t("Наград пока нет — добавь первую ниже")));
   walletHistoryEl.replaceChildren(...points.history.map(renderHistoryItem));
@@ -66,14 +73,14 @@ document.getElementById("wallet-reset").addEventListener("click", async () => {
   const balance = Number(document.getElementById("wallet-balance").textContent);
   if (!balance) return;
   const yes = await confirmDialog({ title: t("Сбросить копилку «{title}»?", { title: walletMilestone.title }),
-                                    text: t("Все {n} баллов спишутся, история останется.", { n: balance }), ok: t("Сбросить"), danger: true });
+                                    text: t("Спишется: {n}. История останется.", { n: `${balance} ${pointsWord(balance)}` }), ok: t("Сбросить"), danger: true });
   if (!yes) return;
   walletAct(() => api(`/milestones/${walletMilestone.id}/points/reset`, { method: "POST" }));
 });
 
 // Забрать награду после подтверждения
 async function claimReward(reward) {
-  if (!await confirmDialog({ title: t("Забрать «{title}»?", { title: reward.title }), text: t("Спишется {n} баллов.", { n: reward.cost }), ok: t("Забрать") })) return;
+  if (!await confirmDialog({ title: t("Забрать «{title}»?", { title: reward.title }), text: t("Спишется {n}.", { n: `${reward.cost} ${pointsWord(reward.cost)}` }), ok: t("Забрать") })) return;
   walletAct(() => api(`/rewards/${reward.id}/claim`, { method: "POST" }));
 }
 

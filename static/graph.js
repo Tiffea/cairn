@@ -560,6 +560,7 @@ function updateView(view, starts) {
     // Первое наполнение: узлы разлетаются на глазах; на это время «живой» режим выключен (обычный порог),
     // чтобы физика успокоилась, — тогда граф вписывается в экран (или подлетает к задаче) и «оживает»
     view.unfolding = true;
+    const unfoldStart = performance.now();
     view.network.setOptions({ physics: { minVelocity: 0.75 } });
     const finish = () => {
       if (!view.unfolding) return;
@@ -567,7 +568,8 @@ function updateView(view, starts) {
       view.unfolding = false;
       setDamping(view, IDLE_DAMPING);
       if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
-      else view.network.fit({ animation: { duration: 400 } });
+      // если за время разлёта обзор уже двигали или приближали — камеру не трогаем, без скачка
+      else if (interactingUntil - 500 < unfoldStart) view.network.fit({ animation: { duration: 400 } });
       applyIdlePhysics(view);
     };
     view.network.once("stabilized", finish);
