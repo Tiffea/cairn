@@ -91,7 +91,8 @@ async function ensureNetwork(view) {
     const id = view.network.getNodeAt(params.pointer.DOM);
     if (id === undefined) return;
     const rect = view.el.getBoundingClientRect();
-    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y);
+    openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y,
+                 [{ label: "⤢ Показать отдельно", run: () => showSeparately(view, id) }]);
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
@@ -528,7 +529,11 @@ function updateView(view, starts) {
     view.network.once("stabilized", () => {
       view.unfolding = false;
       if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
-      else view.network.fit({ animation: { duration: 400 } });
+      else {
+        view.network.fit({ animation: { duration: 400 } });
+        // граф может ещё раскрываться — пару секунд камера мягко подстраивается (пока его не трогают)
+        view.refitUntil = performance.now() + 2500;
+      }
       applyIdlePhysics(view);
     });
   }
@@ -583,10 +588,39 @@ function updateViewAnimated(view, starts, fast = false) {
 }
 
 // Старты общего графа: все milestones или один выбранный
+// Старты графа: все milestones или одна задача (milestone или любая — «показать отдельно») со своей веткой
 function graphStarts(trees) {
-  return trees
-    .filter((tree) => graphFilterId === null || tree.id === graphFilterId)
-    .map((tree) => ({ task: tree, depth: 0, maxW: maxWeight(tree) }));
+  if (graphFilterId !== null) {
+    const found = findTask(trees, graphFilterId);
+    return found ? [{ task: found.task, depth: 0, maxW: maxWeight(found.task) }] : [];
+  }
+  return trees.map((tree) => ({ task: tree, depth: 0, maxW: maxWeight(tree) }));
+}
+
+// Путь над графом, когда показана одна ветка: «Все › Milestone › … › Задача» — каждая часть ведёт на свой граф
+const graphCrumbsEl = document.getElementById("graph-crumbs");
+function renderGraphCrumbs() {
+  if (graphFilterId === null || !findTask(currentTrees, graphFilterId)) return graphCrumbsEl.replaceChildren();
+  graphCrumbsEl.replaceChildren(...crumbs(currentTrees, graphFilterId, "Все", "#/graph", (id) => `#/graph/${id}`));
+}
+
+// «Показать отдельно» с графа: камера наезжает на узел, экран гаснет, и на его месте строится граф
+// одной этой ветки — задача в центре, дети разлетаются от неё
+function showSeparately(view, id) {
+  if (!view.network || !view.nodes.get(id)) { location.hash = `#/graph/${id}`; return; }
+  closeGraphAdd();
+  markInteraction(true);
+  const pos = view.network.getPositions([id])[id];
+  view.network.moveTo({ position: pos, scale: Math.min(ZOOM_MAX, view.network.getScale() * 5),
+                        animation: { duration: 650, easingFunction: "easeInCubic" } });
+  view.el.classList.add("graph-leaving");
+  setTimeout(() => {
+    view.nodes.clear();
+    view.edges.clear();
+    view.network.moveTo({ position: { x: 0, y: 0 }, scale: 1 });
+    location.hash = `#/graph/${id}`;
+    requestAnimationFrame(() => view.el.classList.remove("graph-leaving"));
+  }, 660);
 }
 
 // Хлебные крошки: «Начало › Milestone › … › Узел»; каждая часть — ссылка (href строит hrefFor)
@@ -820,7 +854,12 @@ function breathStep(time) {
   requestAnimationFrame(breathStep);
   const network = graphView.network;
   if (!network || document.hidden || document.body.dataset.view !== "graph") return;
-  if (time < interactingUntil || graphView.unfolding) return;
+  if (time < interactingUntil) { graphView.refitUntil = 0; return; }
+  if (graphView.unfolding) return;
+  if (time < (graphView.refitUntil ?? 0) && time - (graphView.lastRefit ?? 0) > 500) {
+    graphView.lastRefit = time;
+    network.fit({ animation: { duration: 450, easingFunction: "easeInOutQuad" } });
+  }
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
   const ids = network.body.nodeIndices;
@@ -892,6 +931,7 @@ async function showGraph(id = null) {
   }
   const firstFill = graphView.needsFit;
   refreshGraphs();
+  renderGraphCrumbs();
   graphView.network.redraw();
   // Граф уже разложен — подлететь сразу (при первом наполнении это сделает обработчик «stabilized»)
   if (graphView.focusOnStable != null && !firstFill) setTimeout(() => focusNode(graphView, graphView.focusOnStable), 300);
@@ -1163,7 +1203,7 @@ document.getElementById("panel-toggle").classList.toggle("pinned", panelPinned);
 document.getElementById("nav-back").addEventListener("click", () => history.back());
 document.getElementById("nav-forward").addEventListener("click", () => history.forward());
 
-treeListeners.push(refreshGraphs);
+treeListeners.push(refreshGraphs, renderGraphCrumbs);
 
 // Библиотека графа подгружается заранее, когда браузер свободен, — первый переход на граф без ожидания
 const preloadGraph = () => loadAsset("/static/vendor/vis-network/vis-network.min.js").catch(() => {});

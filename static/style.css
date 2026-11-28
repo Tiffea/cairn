@@ -153,7 +153,11 @@ body:not([data-view="list"]) .for-list { display: none; }
 
 /* Граф и страница ветки занимают всё место под шапкой */
 #view-graph { flex: 1; position: relative; }
-#graph { position: absolute; inset: 0; }
+#graph { position: absolute; inset: 0; transition: opacity 0.28s ease; }
+/* «Показать отдельно»: пока камера наезжает на узел, экран гаснет; новый граф проявляется */
+#graph.graph-leaving { opacity: 0; transition: opacity 0.3s ease 0.35s; }
+.graph-crumbs { position: absolute; top: 14px; left: 16px; right: 80px; z-index: 5; margin: 0; pointer-events: auto; }
+body.compact .graph-crumbs { top: 52px; }
 
 /* Строка ввода новой задачи в шапке; распознанное — выпадает под ней, пока строка в фокусе */
 
