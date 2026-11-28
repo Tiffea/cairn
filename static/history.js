@@ -36,7 +36,13 @@ function renderHistory() {
       big.title = "Большая: больше одного уровня вложенности";
       li.append(big);
     }
-    li.addEventListener("click", () => { location.hash = `#/list/${task.id}`; });
+    // клик — поднять задачу наверх сразу (если она уже открыта в списке, адрес не меняется
+    // и переход сам её не поднимет) и перейти к ней
+    li.addEventListener("click", () => {
+      if (li.dataset.menu) return;
+      recordVisit(task.id);
+      location.hash = `#/list/${task.id}`;
+    });
     // Правый клик (на телефоне — долгое нажатие) — меню задачи; у закрытой там «Открыть снова»
     li.addEventListener("contextmenu", (event) => {
       event.preventDefault();
