@@ -8,6 +8,10 @@ People chasing multi-month goals — a career switch, a certification, a trainin
 
 Tree with progress bars · Graph view · Kanban per milestone · Materials per goal · Points and rewards
 
+![Task tree with progress bars](docs/screenshots/list.png)
+
+![Graph view](docs/screenshots/graph.png)
+
 ## Quick start
 
 ```bash
