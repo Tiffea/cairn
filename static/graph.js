@@ -17,6 +17,8 @@ const TASK_MAX_SIZE = 16;
 const MILESTONE_MAX_SIZE = 22;
 const SETTLE_MAX_VELOCITY = 0.35;
 const SETTLE_MS = 4000;
+// Сколько шагов раскладки считать заранее при первом построении графа
+const STABILIZE_ITERATIONS = 1500;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let breathing = !reducedMotion;
 let prevStatus = null;
@@ -521,11 +523,17 @@ function updateView(view, starts) {
   syncData(view.edges, edges);
   if (view.needsFit && visible.length) {
     view.needsFit = false;
-    // Первое наполнение: когда узлы разложатся — вписать граф в экран или, если ждём задачу, подлететь к ней
-    view.network.once("stabilized", () => {
+    // Первое наполнение: раскладка считается заранее, без отрисовки (stabilize), и граф сразу показывается
+    // на месте и вписанным в экран (или подлетает к ожидаемой задаче). Ждать «успокоения» нельзя —
+    // при «Живом графе» физика не засыпает, и это событие не приходит
+    view.network.once("stabilizationIterationsDone", () => {
+      // скорость, набранная за предрасчёт, обнуляется — узлы не доезжают по инерции, а сразу стоят на месте
+      const velocities = view.network.physics.physicsBody.velocities;
+      for (const id of view.network.body.nodeIndices) if (velocities[id]) { velocities[id].x = 0; velocities[id].y = 0; }
       if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
-      else view.network.fit({ animation: { duration: 300 } });
+      else view.network.fit({ animation: false });
     });
+    view.network.stabilize(STABILIZE_ITERATIONS);
   }
 }
 
