@@ -12,6 +12,8 @@ Tree with progress bars · Graph view · Kanban per milestone · Materials per g
 
 ![Graph view](docs/screenshots/graph.png)
 
+![Kanban board](docs/screenshots/kanban.png)
+
 ## Quick start
 
 ```bash
