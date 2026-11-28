@@ -40,8 +40,12 @@ let labelLevels = Infinity;
 let heights = new Map();
 
 // Общие настройки: точки, тонкие прямые линии, подсветка при наведении
+// Подписи мельче LABEL_HIDE_PX на экране не рисуются (прочитать их всё равно нельзя, а текст — самое дорогое
+// в отрисовке); vis сам плавно гасит подпись между LABEL_HIDE_PX и LABEL_HIDE_PX + 1
+const LABEL_HIDE_PX = 6;
 const BASE_OPTIONS = {
-  nodes: { shape: "dot", borderWidth: 0, borderWidthSelected: 2, font: { size: 11, face: "-apple-system, sans-serif" } },
+  nodes: { shape: "dot", borderWidth: 0, borderWidthSelected: 2, font: { size: 11, face: "-apple-system, sans-serif" },
+           scaling: { label: { drawThreshold: LABEL_HIDE_PX + 1 } } },
   edges: { width: 0.8, smooth: false },
   interaction: { hover: true },
 };
@@ -80,6 +84,7 @@ async function ensureNetwork(view) {
   applyRepulsion(view);
   applyLabelScale(view);
   applyIdlePhysics(view);
+  view.network.on("afterDrawing", (ctx) => drawMilestoneLabels(view, ctx));
   view.network.on("click", (params) => onGraphClick(view, params));
   // Двойной клик по узлу — открыть задачу в редакторе
   view.network.on("doubleClick", (params) => {
@@ -421,6 +426,7 @@ function drawCustomNode({ ctx, id, x, y, style, label }) {
       const node = graphView.network?.body.nodes[id];
       const font = node?.options.font ?? {};
       const size = font.size ?? 11;
+      if (size * (graphView.network?.getScale() ?? 1) < LABEL_HIDE_PX) return;
       ctx.font = `${size}px ${font.face ?? "-apple-system, sans-serif"}`;
       ctx.fillStyle = font.color ?? renderColors.bar;
       ctx.textAlign = "center";
@@ -435,6 +441,28 @@ function drawCustomNode({ ctx, id, x, y, style, label }) {
     },
     nodeDimensions: { width: 2 * r, height: 2 * r },
   };
+}
+
+// Отдалились так, что обычные подписи спрятаны, — названия milestones рисуются поверх постоянным экранным
+// размером: по ним ориентируешься на общем виде (их немного, это дёшево)
+function drawMilestoneLabels(view, ctx) {
+  const scale = view.network.getScale();
+  const fontSize = 11 * labelScale;
+  if (fontSize * scale >= LABEL_HIDE_PX) return;
+  const screenSize = 12;
+  ctx.save();
+  ctx.font = `600 ${screenSize / scale}px -apple-system, sans-serif`;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "top";
+  ctx.fillStyle = cssVar("--text");
+  for (const [id, depth] of view.depths) {
+    if (depth !== 0) continue;
+    const node = view.network.body.nodes[id];
+    const task = view.tasks.get(id);
+    if (!node || !task) continue;
+    ctx.fillText(task.title, node.x, node.y + (node.options.size ?? 10) + 4 / scale);
+  }
+  ctx.restore();
 }
 
 // Связь с родителем: к законченной задаче — бледный пунктир
