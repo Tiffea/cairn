@@ -524,6 +524,22 @@ function updateView(view, starts) {
   if (view.needsFit && visible.length && view.calmSwitch) {
     view.needsFit = false;
     view.calmSwitch = false;
+    // Ветка переносится в центр координат (физика тянет узлы к нулю — иначе тронутый узел «вспоминал»
+    // старое место в общем графе и улетал), скорости обнуляются; камера сдвигается так же — на экране без скачка
+    const bodies = view.network.body.nodes;
+    const ids = view.network.body.nodeIndices;
+    let cx = 0, cy = 0;
+    for (const id of ids) { cx += bodies[id].x; cy += bodies[id].y; }
+    cx /= ids.length; cy /= ids.length;
+    const velocities = view.network.physics.physicsBody.velocities;
+    for (const id of ids) {
+      bodies[id].x -= cx;
+      bodies[id].y -= cy;
+      if (velocities[id]) { velocities[id].x = 0; velocities[id].y = 0; }
+    }
+    const camera = view.network.getViewPosition();
+    view.network.moveTo({ position: { x: camera.x - cx, y: camera.y - cy }, scale: view.network.getScale() });
+    lastPositions.clear();
     settleSlowly(view);
     return;
   }
