@@ -739,7 +739,8 @@ function route() {
   const board = location.hash.match(/^#\/board(?:\/(\d+))?$/);
   const list = location.hash.match(/^#\/list\/(\d+)$/);
   const materials = location.hash.match(/^#\/materials(?:\/(\d+))?$/);
-  const view = graph ? "graph" : board ? "board" : materials ? "materials" : location.hash === "#/settings" ? "settings" : "list";
+  const view = graph ? "graph" : board ? "board" : materials ? "materials" : location.hash === "#/settings" ? "settings"
+    : location.hash === "#/activity" ? "activity" : "list";
   const focus = list ? Number(list[1]) : null;
   if (view === "list" && focus !== listFocusId) {
     listFocusId = focus;
@@ -757,6 +758,7 @@ function route() {
   if (view === "graph") showGraph(graph[1] ? Number(graph[1]) : null);
   if (view === "board") showBoard(board[1] ? Number(board[1]) : null);
   if (view === "materials") showMaterials(materials[1] ? Number(materials[1]) : null);
+  if (view === "activity") showActivity();
   if (focus !== null) recordVisit(focus);
 }
 
@@ -1142,6 +1144,7 @@ document.addEventListener("keydown", (event) => {
   if (event.code === "KeyK") location.hash = "#/board";
   if (event.code === "KeyS") location.hash = "#/settings";
   if (event.code === "KeyM") location.hash = "#/materials";
+  if (event.code === "KeyA") location.hash = "#/activity";
   if (event.code === "KeyT") document.getElementById("theme-toggle").click();
   if (event.code === "BracketLeft") togglePanel();
 });

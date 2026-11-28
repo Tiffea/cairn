@@ -49,6 +49,7 @@
       <a class="tab menu-row" href="#/list" data-view="list"><span class="mi">▤</span><span class="label">Список</span><kbd>L</kbd></a>
       <a class="tab menu-row" href="#/graph" data-view="graph"><span class="mi">◉</span><span class="label">Граф</span><kbd>G</kbd></a>
       <a class="tab menu-row" href="#/board" data-view="board"><span class="mi">▥</span><span class="label">Канбан</span><kbd>K</kbd></a>
+      <a class="tab menu-row" href="#/activity" data-view="activity"><span class="mi">▩</span><span class="label">Активность</span><kbd>A</kbd></a>
       <a class="tab menu-row" href="#/materials" data-view="materials"><span class="mi">▦</span><span class="label">Материалы</span><kbd>M</kbd></a>
       <a class="tab menu-row" href="#/settings" data-view="settings"><span class="mi">⚙</span><span class="label">Настройки</span><kbd>S</kbd></a>
     </div>
@@ -95,6 +96,12 @@
       <input id="materials-search" placeholder="Найти — в названии, заметке, тегах, адресе"></div>
     <div id="materials"></div>
   </section>
+
+  <!-- Активность: закрытые задачи по дням (как в GitHub) и серия -->
+  <main id="view-activity">
+    <h1 class="settings-title">Активность</h1>
+    <div id="activity"></div>
+  </main>
 
   <!-- Настройки: опасные и редкие действия отдельно от рабочих экранов -->
   <main id="view-settings">
@@ -352,5 +359,6 @@
   <script src="/static/board.js"></script>
   <script src="/static/filter.js"></script>
   <script src="/static/materials.js"></script>
+  <script src="/static/activity.js"></script>
 </body>
 </html>

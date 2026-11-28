@@ -266,6 +266,22 @@ const EN = {
   "Удалить награду «{title}»?": "Delete reward “{title}”?",
   "Прошлые покупки останутся в истории.": "Past claims stay in the history.",
 
+  // Активность
+  "Активность": "Activity",
+  "Серия": "Streak",
+  "Дни подряд, когда закрыта хотя бы одна задача. Сегодня ещё можно продолжить": "Days in a row with at least one closed task. You can still continue it today",
+  "Лучшая серия": "Best streak",
+  "Закрыто за период": "Closed in period",
+  "Раньше": "Earlier",
+  "Позже": "Later",
+  "4 недели": "4 weeks",
+  "Год": "Year",
+  "Меньше": "Less",
+  "Больше": "More",
+  "В этот день ничего не закрыто": "Nothing closed that day",
+  "Нажми на день — покажу, что закрыто": "Tap a day to see what was closed",
+  "задача": ["task", "tasks"],
+
   // Канбан
   "Сначала создай milestone": "Create a milestone first",
   "+ колонка": "+ column",
