@@ -1032,3 +1032,5 @@ body.sidebar .graph-panel { top: 16px; }
 }
 
 .empty { color: var(--muted); text-align: center; margin-top: 40px; }
+/* «Сбросить» копилку — маленькая кнопка рядом с балансом */
+.wallet-reset { font-size: 12px; font-weight: 400; padding: 3px 10px; margin-left: 10px; vertical-align: middle; }

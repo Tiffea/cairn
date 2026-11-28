@@ -49,12 +49,17 @@ def credit(db, leaves):
                 (milestone_of(db, leaf["id"]), weight, leaf["id"]))
 
 
-# Списать баллы за задачу, если последнее движение по ней — начисление
+# Списать баллы за задачу, если последнее движение по ней — начисление и копилку после него не сбрасывали
+# (баллы, ушедшие в сброс, повторно не списываются — баланс не уходит в минус)
 def refund(db, task_id):
     last = db.execute(
         "SELECT * FROM points WHERE task_id = ? AND reason IN ('task_done', 'task_reopened') "
         "ORDER BY id DESC LIMIT 1", (task_id,)).fetchone()
-    if last and last["reason"] == "task_done":
+    if not last or last["reason"] != "task_done":
+        return
+    reset_after = db.execute("SELECT 1 FROM points WHERE milestone_id = ? AND reason = 'reset' AND id > ?",
+                             (last["milestone_id"], last["id"])).fetchone()
+    if not reset_after:
         db.execute(
             "INSERT INTO points (milestone_id, amount, reason, task_id) VALUES (?, ?, 'task_reopened', ?)",
             (last["milestone_id"], -last["amount"], task_id))

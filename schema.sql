@@ -89,7 +89,7 @@ CREATE TABLE IF NOT EXISTS points (
     id            INTEGER PRIMARY KEY,
     milestone_id  INTEGER NOT NULL REFERENCES tasks(id) ON DELETE CASCADE,
     amount        INTEGER NOT NULL,
-    reason        TEXT NOT NULL CHECK (reason IN ('task_done', 'task_reopened', 'reward')),
+    reason        TEXT NOT NULL CHECK (reason IN ('task_done', 'task_reopened', 'reward', 'reset')),
     task_id       INTEGER REFERENCES tasks(id) ON DELETE SET NULL,
     reward_id     INTEGER REFERENCES rewards(id) ON DELETE SET NULL,
     created_at    TEXT NOT NULL DEFAULT (datetime('now'))

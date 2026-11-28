@@ -46,6 +46,7 @@ def init_db():
     migrate_default_points(db)
     migrate_topic_column(db)
     migrate_children_column(db)
+    migrate_points_reset(db)
 
 
 # Дописать в старую базу колонки, которых в ней ещё нет
@@ -83,6 +84,29 @@ def migrate_children_column(db):
         return
     db.execute("UPDATE board_columns SET title = 'Подзадачи' WHERE title = 'Эта неделя' AND role = 'children'")
     db.execute("PRAGMA user_version = 3")
+    db.commit()
+
+
+# Разово (версия 4): в журнал баллов добавлена причина 'reset' — сброс копилки.
+# SQLite не умеет менять CHECK, поэтому таблица points пересоздаётся (на неё никто не ссылается)
+def migrate_points_reset(db):
+    if db.execute("PRAGMA user_version").fetchone()[0] >= 4:
+        return
+    table_sql = db.execute("SELECT sql FROM sqlite_master WHERE type = 'table' AND name = 'points'").fetchone()[0]
+    if "'reset'" not in table_sql:
+        schema = SCHEMA.read_text()
+        start = schema.index("CREATE TABLE IF NOT EXISTS points (")
+        create_new = schema[start:schema.index(");", start) + 2].replace(
+            "CREATE TABLE IF NOT EXISTS points (", "CREATE TABLE points_new (")
+        columns = "id, milestone_id, amount, reason, task_id, reward_id, created_at"
+        db.commit()
+        with db:
+            db.execute(create_new)
+            db.execute(f"INSERT INTO points_new ({columns}) SELECT {columns} FROM points")
+            db.execute("DROP TABLE points")
+            db.execute("ALTER TABLE points_new RENAME TO points")
+            db.execute("CREATE INDEX IF NOT EXISTS idx_points_milestone ON points(milestone_id)")
+    db.execute("PRAGMA user_version = 4")
     db.commit()
 
 

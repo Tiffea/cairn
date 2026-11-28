@@ -14,6 +14,7 @@ function formatWhen(utc) {
 function historyText(item) {
   if (item.reason === "task_done") return item.task_title ?? "удалённая задача";
   if (item.reason === "task_reopened") return `Отмена: ${item.task_title ?? "удалённая задача"}`;
+  if (item.reason === "reset") return "Сброс копилки";
   return `Награда: ${item.reward_title ?? "удалённая награда"}`;
 }
 
@@ -59,6 +60,14 @@ async function walletAct(action) {
   }
   await Promise.all([loadWallet(), loadTree()]);
 }
+
+// Сбросить копилку после подтверждения: баланс → 0, в истории строка «Сброс копилки»
+document.getElementById("wallet-reset").addEventListener("click", () => {
+  const balance = Number(document.getElementById("wallet-balance").textContent);
+  if (!balance) return;
+  if (!confirm(`Сбросить копилку «${walletMilestone.title}»? Все ${balance} баллов спишутся, история останется.`)) return;
+  walletAct(() => api(`/milestones/${walletMilestone.id}/points/reset`, { method: "POST" }));
+});
 
 // Забрать награду после подтверждения
 function claimReward(reward) {

@@ -118,6 +118,18 @@ def delete_reward(reward_id):
     return {"deleted": 1}
 
 
+# Сбросить копилку: одна запись «сброс» на минус весь баланс — баланс 0, история остаётся
+@bp.post("/milestones/<int:milestone_id>/points/reset")
+def reset_points(milestone_id):
+    db = get_db()
+    get_milestone(db, milestone_id)
+    points = balance(db, milestone_id)
+    if points:
+        with db:
+            db.execute("INSERT INTO points (milestone_id, amount, reason) VALUES (?, ?, 'reset')", (milestone_id, -points))
+    return {"balance": balance(db, milestone_id), "reset": points}
+
+
 # Забрать награду: если баллов хватает — списать цену; иначе 409 с балансом и ценой
 @bp.post("/rewards/<int:reward_id>/claim")
 def claim_reward(reward_id):
