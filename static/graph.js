@@ -520,6 +520,13 @@ function updateView(view, starts) {
   placeNewNearParents(view, visible, nodes);
   syncData(view.nodes, nodes);
   syncData(view.edges, edges);
+  // «Показать отдельно»: узлы ветки уже разложены — без разлёта, только мягко доезжают (скорость ограничена)
+  if (view.needsFit && visible.length && view.calmSwitch) {
+    view.needsFit = false;
+    view.calmSwitch = false;
+    settleSlowly(view);
+    return;
+  }
   if (view.needsFit && visible.length) {
     view.needsFit = false;
     // Первое наполнение: узлы разлетаются на глазах; на это время «живой» режим выключен (обычный порог),
@@ -529,11 +536,7 @@ function updateView(view, starts) {
     view.network.once("stabilized", () => {
       view.unfolding = false;
       if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
-      else {
-        view.network.fit({ animation: { duration: 400 } });
-        // граф может ещё раскрываться — пару секунд камера мягко подстраивается (пока его не трогают)
-        view.refitUntil = performance.now() + 2500;
-      }
+      else view.network.fit({ animation: { duration: 400 } });
       applyIdlePhysics(view);
     });
   }
@@ -604,8 +607,7 @@ function renderGraphCrumbs() {
   graphCrumbsEl.replaceChildren(...crumbs(currentTrees, graphFilterId, "Все", "#/graph", (id) => `#/graph/${id}`));
 }
 
-// «Показать отдельно» с графа: камера наезжает на узел, экран гаснет, и на его месте строится граф
-// одной этой ветки — задача в центре, дети разлетаются от неё
+// «Показать отдельно» с графа: камера наезжает на узел, экран гаснет, и проявляется граф одной этой ветки
 function showSeparately(view, id) {
   if (!view.network || !view.nodes.get(id)) { location.hash = `#/graph/${id}`; return; }
   closeGraphAdd();
@@ -614,12 +616,15 @@ function showSeparately(view, id) {
   view.network.moveTo({ position: pos, scale: Math.min(ZOOM_MAX, view.network.getScale() * 5),
                         animation: { duration: 650, easingFunction: "easeInCubic" } });
   view.el.classList.add("graph-leaving");
+  // Узлы ветки остаются на своих местах (чужие убираются) — без резких перестроек; камера потом вписывает ветку
+  view.calmSwitch = true;
   setTimeout(() => {
-    view.nodes.clear();
-    view.edges.clear();
-    view.network.moveTo({ position: { x: 0, y: 0 }, scale: 1 });
     location.hash = `#/graph/${id}`;
-    requestAnimationFrame(() => view.el.classList.remove("graph-leaving"));
+    // пока экран погашен — сразу вписать ветку, проявляется уже готовый вид
+    setTimeout(() => {
+      view.network.fit({ animation: false });
+      view.el.classList.remove("graph-leaving");
+    }, 60);
   }, 660);
 }
 
@@ -854,12 +859,7 @@ function breathStep(time) {
   requestAnimationFrame(breathStep);
   const network = graphView.network;
   if (!network || document.hidden || document.body.dataset.view !== "graph") return;
-  if (time < interactingUntil) { graphView.refitUntil = 0; return; }
-  if (graphView.unfolding) return;
-  if (time < (graphView.refitUntil ?? 0) && time - (graphView.lastRefit ?? 0) > 500) {
-    graphView.lastRefit = time;
-    network.fit({ animation: { duration: 450, easingFunction: "easeInOutQuad" } });
-  }
+  if (time < interactingUntil || graphView.unfolding) return;
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
   const ids = network.body.nodeIndices;
