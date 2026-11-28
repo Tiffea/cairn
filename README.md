@@ -26,6 +26,10 @@ Opens at `http://127.0.0.1:8000`. The database is backed up automatically (daily
 
 > **Cairn has no login.** Don't expose it to the internet: set `CAIRN_BIND` in `.env` to your Tailscale IP so only your own devices can reach it.
 
+## On your phone
+
+Open Cairn in the phone browser and add it to the home screen (Safari: Share → Add to Home Screen; Chrome: menu → Install app). It opens full screen with the Cairn icon. Android's "Install app" and the offline copy need HTTPS — over Tailscale use `tailscale serve --bg --https=443 http://127.0.0.1:8000` and open the `https://<machine>.<tailnet>.ts.net` address.
+
 ## Working with AI (MCP)
 
 Cairn includes an MCP server, so Claude can read your progress and add, update, move and close tasks.
@@ -42,7 +46,7 @@ claude mcp add cairn --transport stdio --scope user \
 
 ## Keyboard shortcuts
 
-`N` new task · `/` or `⌘K` search · `L` list · `G` graph · `K` kanban · `M` materials · `S` settings · `T` light/dark · `[` sidebar
+`N` new task · `/` or `⌘K` search · `L` list · `G` graph · `K` kanban · `A` activity · `M` materials · `S` settings · `T` light/dark · `[` sidebar
 
 ## License
 

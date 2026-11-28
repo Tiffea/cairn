@@ -2,8 +2,18 @@
 <html lang="ru">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Cairn</title>
+  <!-- Приложение на телефоне: манифест, иконки, полноэкранный режим без адресной строки, цвет системной полосы -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png">
+  <link rel="icon" type="image/svg+xml" href="/static/icons/cairn.svg">
+  <link rel="apple-touch-icon" href="/static/icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Cairn">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="theme-color" content="#011627">
   <link rel="stylesheet" href="/static/style.css">
   <script>
     // Тема и режим до отрисовки, чтобы не мигало: сохранённые или системный режим
@@ -360,5 +370,9 @@
   <script src="/static/filter.js"></script>
   <script src="/static/materials.js"></script>
   <script src="/static/activity.js"></script>
+  <script>
+    // Service worker — только где браузер его разрешает (HTTPS или localhost)
+    if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});
+  </script>
 </body>
 </html>

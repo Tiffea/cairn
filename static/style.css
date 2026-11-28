@@ -1085,3 +1085,27 @@ body.sidebar .graph-panel { top: 16px; }
   .act-grid { --cell: 38px; --gap: 5px; }
   .act-nav .segmented { margin-left: 0; }
 }
+
+/* Приложение на телефоне (с домашнего экрана): системная полоса сверху прозрачная, внизу — полоска «домой».
+   Отступы безопасной зоны; в обычном браузере они нулевые и ничего не меняют */
+:root { --safe-top: env(safe-area-inset-top, 0px); --safe-bottom: env(safe-area-inset-bottom, 0px); }
+body { padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
+header { height: calc(100dvh - var(--safe-top) - var(--safe-bottom)); }
+body.compact header { top: var(--safe-top); }
+body.compact .compact-bar { top: var(--safe-top); }
+.editor { padding-top: var(--safe-top); padding-bottom: var(--safe-bottom); }
+.undo-toast { bottom: calc(24px + var(--safe-bottom)); }
+
+/* Список на узком экране: название не сжимается в столбик — значки (баллы, «скрыть подзадачи», срок)
+   переносятся под него; шкала прогресса короче */
+.title-cell { flex-wrap: wrap; row-gap: 4px; }
+.title { flex: 0 1 auto; min-width: min(100%, 9em); }
+@media (max-width: 520px) {
+  .row { grid-template-columns: 16px 18px 1fr 56px 40px; gap: 8px; }
+  .level-0 > .row .title { font-size: 16px; }
+}
+
+/* Телефон: поля ввода не мельче 16 px — иначе iPhone приближает страницу при каждом нажатии в поле */
+@media (hover: none) and (pointer: coarse) {
+  input, textarea, select { font-size: 16px !important; }
+}

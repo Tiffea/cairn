@@ -37,4 +37,13 @@ def create_app(database=None):
     def index():
         return app.send_static_file("index.html")
 
+    # PWA: манифест (установка на домашний экран) и service worker — с корня сайта, чтобы он охватывал все страницы
+    @app.get("/manifest.webmanifest")
+    def manifest():
+        return app.send_static_file("manifest.webmanifest"), {"Content-Type": "application/manifest+json"}
+
+    @app.get("/sw.js")
+    def service_worker():
+        return app.send_static_file("sw.js"), {"Content-Type": "text/javascript", "Service-Worker-Allowed": "/"}
+
     return app

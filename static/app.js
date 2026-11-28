@@ -617,6 +617,8 @@ function drawList() {
 // Применить тему: атрибут на <html>, иконка кнопки, перерисовка цветов
 function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
+  // цвет системной полосы телефона — под фон темы
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", getComputedStyle(document.body).backgroundColor);
   const themeButton = document.getElementById("theme-toggle");
   themeButton.textContent = theme === "light" ? "☾" : "☀";
   themeButton.setAttribute("aria-label", theme === "light" ? t("Ночь") : t("День"));
