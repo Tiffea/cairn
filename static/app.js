@@ -552,7 +552,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   row.addEventListener("contextmenu", (event) => {
     if (event.target.closest(".repeat-pill, input")) return;
     event.preventDefault();
-    openTaskMenu(task.id, event.clientX, event.clientY);
+    openTaskMenu(task.id, event.clientX, event.clientY, listTaskActions(task));
   });
   let menuTimer = null;
   title.addEventListener("pointerdown", (event) => {
@@ -560,7 +560,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
     menuTimer = setTimeout(() => {
       menuTimer = null;
       title.dataset.menuOpened = "1";
-      openTaskMenu(task.id, event.clientX, event.clientY);
+      openTaskMenu(task.id, event.clientX, event.clientY, listTaskActions(task));
     }, 550);
   });
   const cancelMenuPress = () => clearTimeout(menuTimer);
@@ -597,6 +597,13 @@ function renderList() {
   if (typeof applyListFilter === "function") applyListFilter();
 }
 
+// Пункты меню задачи в списке: отдельно на графе (задача с подзадачами) и отдельно в списке
+function listTaskActions(task) {
+  const actions = [{ label: t("⤢ Показать отдельно на графе"), run: () => { location.hash = `#/graph/${task.id}`; } }];
+  if (listFocusId !== task.id) actions.push({ label: t("☰ Показать отдельно в списке"), run: () => { location.hash = `#/list/${task.id}`; } });
+  return actions;
+}
+
 // Список: все milestones или только выбранная задача с её детьми (listFocusId) и путём сверху
 function drawList() {
   listCrumbsEl.replaceChildren();
@@ -611,6 +618,11 @@ function drawList() {
     return;
   }
   listCrumbsEl.replaceChildren(...crumbs(currentTrees, listFocusId, t("Все"), "#/list", (id) => `#/list/${id}`));
+  // правый клик по названию задачи в пути — то же меню, что у строки
+  listCrumbsEl.querySelector(".current")?.addEventListener("contextmenu", (event) => {
+    event.preventDefault();
+    openTaskMenu(found.task.id, event.clientX, event.clientY, listTaskActions(found.task));
+  });
   treeEl.replaceChildren(renderNode(found.task, found.depth, found.maxW));
 }
 

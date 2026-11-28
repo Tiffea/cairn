@@ -93,6 +93,8 @@ const EN = {
   "Клик — новая подзадача · двойной — открыть · Alt + клик — свернуть ветку · правый — меню": "Click — new subtask · double — open · Alt + click — collapse branch · right — menu",
   "⤢ Показать отдельно": "⤢ Show separately",
   "☰ Показать в списке": "☰ Show in list",
+  "⤢ Показать отдельно на графе": "⤢ Show separately on graph",
+  "☰ Показать отдельно в списке": "☰ Show separately in list",
   "← Общий граф": "← Whole graph",
   "Вернуться на общий граф (Esc)": "Back to the whole graph (Esc)",
   "Все": "All",
