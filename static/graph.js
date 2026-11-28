@@ -17,6 +17,9 @@ const TASK_MAX_SIZE = 16;
 const MILESTONE_MAX_SIZE = 22;
 const SETTLE_MAX_VELOCITY = 0.35;
 const SETTLE_MS = 4000;
+// Трение: обычное и при «остывании» в конце разлёта (выше — узлы быстрее теряют скорость и встают)
+const IDLE_DAMPING = 0.7;
+const COOL_DAMPING = 0.75;
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)").matches;
 let breathing = !reducedMotion;
 let prevStatus = null;
@@ -48,7 +51,7 @@ const GRAPH_OPTIONS = {
   ...BASE_OPTIONS,
   physics: {
     solver: "forceAtlas2Based",
-    forceAtlas2Based: { gravitationalConstant: -90, springLength: 110, springConstant: 0.12, damping: 0.3, avoidOverlap: 0.5 },
+    forceAtlas2Based: { gravitationalConstant: -90, springLength: 110, springConstant: 0.12, damping: IDLE_DAMPING, avoidOverlap: 0.5 },
     // Постоянный шаг: при медленных кадрах (сдвиг, зум) vis иначе увеличивал шаг — узлы двигались рывками
     adaptiveTimestep: false,
     timestep: 0.5,
@@ -104,8 +107,15 @@ async function ensureNetwork(view) {
   view.network.on("dragging", () => markInteraction(!draggingNode));
   view.network.on("dragEnd", () => { markInteraction(!draggingNode); draggingNode = false; });
   view.network.on("zoom", () => { closeGraphMenu(); markInteraction(true); });
-  view.network.on("hoverNode", ({ node }) => { glowBranch(view, node); showFullName(view, node); });
-  view.network.on("blurNode", () => { glowBranch(view, null); showFullName(view, null); });
+  // Курсор на узле — граф замирает (физика и дыхание на паузе), чтобы по задаче было легко попасть
+  view.network.on("hoverNode", ({ node }) => {
+    glowBranch(view, node); showFullName(view, node);
+    view.hovering = true;
+    if (!view.unfolding) view.network.stopSimulation(false);
+  });
+  view.network.on("blurNode", () => { glowBranch(view, null); showFullName(view, null); view.hovering = false; });
+  // курсор ушёл с графа (или его накрыл редактор) — vis не всегда шлёт blurNode, снимаем паузу сами
+  view.el.addEventListener("pointerleave", () => { view.hovering = false; });
   view.el.addEventListener("wheel", (event) => onWheel(view, event), { passive: false, capture: true });
   view.el.addEventListener("gesturestart", (event) => onGesture(view, event, true));
   view.el.addEventListener("gesturechange", (event) => onGesture(view, event, false));
@@ -549,12 +559,22 @@ function updateView(view, starts) {
     // чтобы физика успокоилась, — тогда граф вписывается в экран (или подлетает к задаче) и «оживает»
     view.unfolding = true;
     view.network.setOptions({ physics: { minVelocity: 0.75 } });
-    view.network.once("stabilized", () => {
+    const finish = () => {
+      if (!view.unfolding) return;
+      clearTimeout(view.coolTimer);
       view.unfolding = false;
+      setDamping(view, IDLE_DAMPING);
       if (view.focusOnStable != null) focusNode(view, view.focusOnStable);
       else view.network.fit({ animation: { duration: 400 } });
       applyIdlePhysics(view);
-    });
+    };
+    view.network.once("stabilized", finish);
+    // Остывание: 1,2 с узлы разлетаются свободно, потом трение растёт — большой граф встаёт за ~3 с,
+    // а не дрейфует десяток секунд; через 3,5 с разлёт считается законченным в любом случае
+    view.coolTimer = setTimeout(() => {
+      setDamping(view, COOL_DAMPING);
+      view.coolTimer = setTimeout(finish, 2300);
+    }, 1200);
   }
 }
 
@@ -823,6 +843,11 @@ breathingInput.addEventListener("change", () => {
   applyIdlePhysics(graphView);
 });
 
+// Трение физики (forceAtlas2 damping)
+function setDamping(view, damping) {
+  view.network?.setOptions({ physics: { forceAtlas2Based: { damping } } });
+}
+
 // Порог «успокоения»: при «Живом графе» низкий — физика не засыпает и не просыпается рывками,
 // узлы плывут понемногу каждый кадр; без него — обычный, граф успокаивается и стоит
 function applyIdlePhysics(view) {
@@ -934,6 +959,11 @@ function breathStep(time) {
   if (!network || document.hidden || document.body.dataset.view !== "graph") return;
   setFrameRate(network, graphFps === 30 && time >= interactingUntil ? 30 : 60);
   if (time < interactingUntil || graphView.unfolding) return;
+  // курсор на узле: подсветка ветки обновляет данные и будит физику — держим её на паузе каждый кадр
+  if (graphView.hovering && !draggingNode) {
+    if (!network.physics.stabilized) network.stopSimulation(false);
+    return;
+  }
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
   const ids = network.body.nodeIndices;
