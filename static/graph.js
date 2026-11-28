@@ -830,6 +830,32 @@ function applyIdlePhysics(view) {
   view.network?.setOptions({ physics: { minVelocity: breathing ? 0.02 : 0.75 } });
 }
 
+// Плавность «живого» графа: 60 или 30 перерисовок в секунду. При 30 vis рисует по таймеру раз в 33 мс,
+// а физика успевает два шага за кадр — движение той же скорости, работы для браузера вдвое меньше
+let graphFps = 60;
+try { graphFps = Number(localStorage.getItem("graphFps")) === 30 ? 30 : 60; } catch {}
+function setFrameRate(network, fps) {
+  const renderer = network.renderer;
+  const interval = 1000 / fps;
+  if (renderer.simulationInterval === interval) return;
+  // снять уже запланированный кадр (таймер или requestAnimationFrame) — иначе крутятся два цикла сразу
+  if (renderer.renderTimer !== undefined) {
+    if (renderer.requiresTimeout) clearTimeout(renderer.renderTimer);
+    else cancelAnimationFrame(renderer.renderTimer);
+    renderer.renderTimer = undefined;
+  }
+  renderer.requiresTimeout = fps !== 60;
+  renderer.simulationInterval = interval;
+  network.physics.simulationInterval = interval;
+  renderer._startRendering();
+}
+const fpsPicker = createSegmented(document.getElementById("fps-picker"),
+  [{ value: 60, label: "60 кадров" }, { value: 30, label: "30 кадров" }], (value) => {
+    graphFps = value;
+    try { localStorage.setItem("graphFps", value); } catch {}
+  });
+fpsPicker.set(graphFps);
+
 // Без вращения и сноса: из скоростей узлов вычитается общий поворот вокруг центра графа и общий сдвиг.
 // Каждый узел по-прежнему движется сам по себе, но граф целиком не крутится и не уплывает
 function cancelSpin(network, velocities, allIds) {
@@ -906,6 +932,7 @@ function breathStep(time) {
   requestAnimationFrame(breathStep);
   const network = graphView.network;
   if (!network || document.hidden || document.body.dataset.view !== "graph") return;
+  setFrameRate(network, graphFps === 30 && time >= interactingUntil ? 30 : 60);
   if (time < interactingUntil || graphView.unfolding) return;
   const velocities = network.physics?.physicsBody?.velocities;
   if (!velocities) return;
