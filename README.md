@@ -28,7 +28,7 @@ Opens at `http://127.0.0.1:8000`. The database is backed up automatically (daily
 
 ## On your phone
 
-Open Cairn in the phone browser and add it to the home screen (Safari: Share → Add to Home Screen; Chrome: menu → Install app). It opens full screen with the Cairn icon. Android's "Install app" and the offline copy need HTTPS — over Tailscale use `tailscale serve --bg --https=443 http://127.0.0.1:8000` and open the `https://<machine>.<tailnet>.ts.net` address.
+Open Cairn in the phone browser and add it to the home screen (Safari: Share → Add to Home Screen; Chrome: menu → Install app). It opens full screen with the Cairn icon. Android's "Install app" and the offline copy need HTTPS — over Tailscale run `tailscale serve --bg http://<CAIRN_BIND>:8000` on the Cairn host (the same address as `CAIRN_BIND` in `.env`) and open the `https://<machine>.<tailnet>.ts.net` address.
 
 ## Working with AI (MCP)
 
