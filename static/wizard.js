@@ -45,8 +45,8 @@ function parseDue(text) {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const word = text.toLowerCase();
-  if (word === "сегодня") return isoDate(today);
-  if (word === "завтра") return isoDate(new Date(today.getTime() + 86400000));
+  if (word === "сегодня" || word === "today") return isoDate(today);
+  if (word === "завтра" || word === "tomorrow") return isoDate(new Date(today.getTime() + 86400000));
   const m = word.match(/^(\d{1,2})\.(\d{1,2})(?:\.(\d{2,4}))?$/);
   if (!m) return null;
   let year = m[3] ? Number(m[3].length === 2 ? `20${m[3]}` : m[3]) : today.getFullYear();
@@ -97,18 +97,18 @@ function smartRename(task, text) {
   const fields = {};
   const notes = [];
   if (parsed.title && parsed.title !== task.title) fields.title = parsed.title;
-  if (parsed.priority) { fields.priority = true; notes.push("приоритет"); }
-  if (parsed.points !== null && !task.children.length) { fields.story_points = parsed.points; notes.push(`оценка ${parsed.points}`); }
+  if (parsed.priority) { fields.priority = true; notes.push(t("приоритет")); }
+  if (parsed.points !== null && !task.children.length) { fields.story_points = parsed.points; notes.push(t("оценка {n}", { n: parsed.points })); }
   if (parsed.repeat && !task.children.length) { fields.repeat_target = parsed.repeat; notes.push(`×${parsed.repeat}`); }
-  if (parsed.due) { fields.due_date = parsed.due; notes.push(`срок ${describeDue(parsed.due).text}`); }
-  if (parsed.criteria) { fields.done_criteria = parsed.criteria; notes.push("когда сделано"); }
+  if (parsed.due) { fields.due_date = parsed.due; notes.push(t("срок {due}", { due: describeDue(parsed.due).text })); }
+  if (parsed.criteria) { fields.done_criteria = parsed.criteria; notes.push(t("когда сделано")); }
   let moveTo;
-  if (parsed.milestone && task.parent_id !== null) { moveTo = null; notes.push("теперь milestone"); }
+  if (parsed.milestone && task.parent_id !== null) { moveTo = null; notes.push(t("теперь milestone")); }
   else if (parsed.parentQuery) {
     const own = subtreeIds(task);
     const parent = findParents(parsed.parentQuery).find((t) => !own.has(t.id));
-    if (parent && parent.id !== task.parent_id) { moveTo = parent.id; notes.push(`в: ${parent.title}`); }
-    else if (!parent) notes.push(`«${parsed.parentQuery}» не найдено`);
+    if (parent && parent.id !== task.parent_id) { moveTo = parent.id; notes.push(t("в: {title}", { title: parent.title })); }
+    else if (!parent) notes.push(t("«{query}» не найдено", { query: parsed.parentQuery }));
   }
   return { fields, moveTo, title: parsed.title || task.title, notes };
 }
@@ -126,20 +126,20 @@ function renderChips() {
   const text = quickAddEl.elements.title.value;
   if (!text.trim()) {
     quickChipsEl.replaceChildren(el("span", "",
-      "! приоритет · #родитель · *3 оценка · x5 повторов · @5.12 срок · ^ milestone · :: когда сделано · Enter — карточка · ⌘Enter — сразу"));
+      t("! приоритет · #родитель · *3 оценка · x5 повторов · @5.12 срок · ^ milestone · :: когда сделано · Enter — карточка · ⌘Enter — сразу")));
     return;
   }
   const parsed = parseQuick(text);
   const parent = resolveParent(parsed);
   const chips = [];
-  if (parsed.priority) chips.push(el("span", "chip priority", "⚑ приоритет"));
+  if (parsed.priority) chips.push(el("span", "chip priority", t("⚑ приоритет")));
   if (parsed.milestone) chips.push(el("span", "chip", "◆ milestone"));
-  else if (parsed.parentQuery && !parent) chips.push(el("span", "chip warn", `# «${parsed.parentQuery}» не найдено`));
-  else if (parent) chips.push(el("span", "chip", `в: ${parent.title}`));
-  if (parsed.points !== null) chips.push(el("span", "chip", `оценка ${parsed.points}`));
-  if (parsed.repeat) chips.push(el("span", "chip", `×${parsed.repeat} повторов`));
-  if (parsed.due) chips.push(el("span", "chip", `срок: ${describeDue(parsed.due).text}`));
-  if (parsed.criteria) chips.push(el("span", "chip", `готово, когда: ${parsed.criteria}`));
+  else if (parsed.parentQuery && !parent) chips.push(el("span", "chip warn", t("# «{query}» не найдено", { query: parsed.parentQuery })));
+  else if (parent) chips.push(el("span", "chip", t("в: {title}", { title: parent.title })));
+  if (parsed.points !== null) chips.push(el("span", "chip", t("оценка {n}", { n: parsed.points })));
+  if (parsed.repeat) chips.push(el("span", "chip", t("×{n} повторов", { n: parsed.repeat })));
+  if (parsed.due) chips.push(el("span", "chip", t("срок: {due}", { due: describeDue(parsed.due).text })));
+  if (parsed.criteria) chips.push(el("span", "chip", t("готово, когда: {text}", { text: parsed.criteria })));
   quickChipsEl.replaceChildren(...chips);
 }
 
@@ -160,7 +160,7 @@ async function createFromQuick() {
   const parent = resolveParent(parsed);
   if (!parsed.title) return;
   if (!parsed.milestone && !parent) {
-    quickChipsEl.replaceChildren(el("span", "chip warn", "Укажи #родителя или ^ для milestone — или Enter для карточки"));
+    quickChipsEl.replaceChildren(el("span", "chip warn", t("Укажи #родителя или ^ для milestone — или Enter для карточки")));
     return;
   }
   const error = await createTask({
@@ -185,7 +185,7 @@ function renderParents() {
     });
     return li;
   }));
-  if (!parentItems.length) parentListEl.append(el("li", "path", "Ничего не найдено"));
+  if (!parentItems.length) parentListEl.append(el("li", "path", t("Ничего не найдено")));
   parentListEl.querySelector(".selected")?.scrollIntoView({ block: "nearest" });
 }
 
@@ -241,9 +241,9 @@ function closeWizard() {
 async function createFromWizard() {
   const f = wizardForm.elements;
   const errorEl = wizardForm.querySelector(".wizard-error");
-  if (!f.title.value.trim()) { errorEl.textContent = "Сформулируй цель"; f.title.focus(); return; }
+  if (!f.title.value.trim()) { errorEl.textContent = t("Сформулируй цель"); f.title.focus(); return; }
   if (!f.milestone.checked && wizardParentId === null) {
-    errorEl.textContent = "Выбери, внутри какой задачи она будет";
+    errorEl.textContent = t("Выбери, внутри какой задачи она будет");
     f.search.focus();
     return;
   }

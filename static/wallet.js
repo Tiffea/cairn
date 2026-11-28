@@ -6,26 +6,26 @@ let walletMilestone = null;
 
 // Дата из базы (UTC) → местное время коротко: «26 нояб., 14:05»
 function formatWhen(utc) {
-  return new Date(utc.replace(" ", "T") + "Z").toLocaleString("ru-RU",
+  return new Date(utc.replace(" ", "T") + "Z").toLocaleString(LOCALE,
     { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
 }
 
 // Подпись строки истории по причине движения
 function historyText(item) {
-  if (item.reason === "task_done") return item.task_title ?? "удалённая задача";
-  if (item.reason === "task_reopened") return `Отмена: ${item.task_title ?? "удалённая задача"}`;
-  if (item.reason === "reset") return "Сброс копилки";
-  return `Награда: ${item.reward_title ?? "удалённая награда"}`;
+  if (item.reason === "task_done") return item.task_title ?? t("удалённая задача");
+  if (item.reason === "task_reopened") return t("Отмена: {title}", { title: item.task_title ?? t("удалённая задача") });
+  if (item.reason === "reset") return t("Сброс копилки");
+  return t("Награда: {title}", { title: item.reward_title ?? t("удалённая награда") });
 }
 
 // Строка награды: название, цена, «Забрать» (или «ещё N»), удалить
 function renderReward(reward, balance) {
   const li = el("li");
-  const claim = el("button", "btn claim", reward.affordable ? "Забрать" : `ещё ${reward.cost - balance}`);
+  const claim = el("button", "btn claim", reward.affordable ? t("Забрать") : t("ещё {n}", { n: reward.cost - balance }));
   claim.disabled = !reward.affordable;
   claim.addEventListener("click", () => claimReward(reward));
   const remove = el("button", "remove", "✕");
-  remove.title = "Удалить награду";
+  remove.title = t("Удалить награду");
   remove.addEventListener("click", () => removeReward(reward));
   li.append(el("span", "", reward.title), el("span", "cost", `${reward.cost} ◆`), claim, remove);
   return li;
@@ -46,9 +46,9 @@ async function loadWallet() {
   const [points, rewards] = await Promise.all([api(`/milestones/${id}/points`), api(`/milestones/${id}/rewards`)]);
   document.getElementById("wallet-balance").textContent = points.balance;
   walletRewardsEl.replaceChildren(...rewards.map((r) => renderReward(r, points.balance)));
-  if (!rewards.length) walletRewardsEl.append(el("li", "empty-line", "Наград пока нет — добавь первую ниже"));
+  if (!rewards.length) walletRewardsEl.append(el("li", "empty-line", t("Наград пока нет — добавь первую ниже")));
   walletHistoryEl.replaceChildren(...points.history.map(renderHistoryItem));
-  if (!points.history.length) walletHistoryEl.append(el("li", "empty-line", "Закрой задачу — здесь появятся баллы"));
+  if (!points.history.length) walletHistoryEl.append(el("li", "empty-line", t("Закрой задачу — здесь появятся баллы")));
 }
 
 // Выполнить действие в копилке, перерисовать её и список (баланс в значке)
@@ -65,22 +65,22 @@ async function walletAct(action) {
 document.getElementById("wallet-reset").addEventListener("click", async () => {
   const balance = Number(document.getElementById("wallet-balance").textContent);
   if (!balance) return;
-  const yes = await confirmDialog({ title: `Сбросить копилку «${walletMilestone.title}»?`,
-                                    text: `Все ${balance} баллов спишутся, история останется.`, ok: "Сбросить", danger: true });
+  const yes = await confirmDialog({ title: t("Сбросить копилку «{title}»?", { title: walletMilestone.title }),
+                                    text: t("Все {n} баллов спишутся, история останется.", { n: balance }), ok: t("Сбросить"), danger: true });
   if (!yes) return;
   walletAct(() => api(`/milestones/${walletMilestone.id}/points/reset`, { method: "POST" }));
 });
 
 // Забрать награду после подтверждения
 async function claimReward(reward) {
-  if (!await confirmDialog({ title: `Забрать «${reward.title}»?`, text: `Спишется ${reward.cost} баллов.`, ok: "Забрать" })) return;
+  if (!await confirmDialog({ title: t("Забрать «{title}»?", { title: reward.title }), text: t("Спишется {n} баллов.", { n: reward.cost }), ok: t("Забрать") })) return;
   walletAct(() => api(`/rewards/${reward.id}/claim`, { method: "POST" }));
 }
 
 // Удалить награду после подтверждения
 async function removeReward(reward) {
-  if (!await confirmDialog({ title: `Удалить награду «${reward.title}»?`, text: "Прошлые покупки останутся в истории.",
-                             ok: "Удалить", danger: true })) return;
+  if (!await confirmDialog({ title: t("Удалить награду «{title}»?", { title: reward.title }), text: t("Прошлые покупки останутся в истории."),
+                             ok: t("Удалить"), danger: true })) return;
   walletAct(() => api(`/rewards/${reward.id}`, { method: "DELETE" }));
 }
 

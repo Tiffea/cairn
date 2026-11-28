@@ -12,9 +12,9 @@ const fileUrl = (item) => `/api/materials/${item.id}/file`;
 
 function formatSize(bytes) {
   if (bytes == null) return "";
-  if (bytes < 1024) return `${bytes} Б`;
-  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} КБ`;
-  return `${(bytes / 1024 / 1024).toFixed(1)} МБ`;
+  if (bytes < 1024) return t("{n} Б", { n: bytes });
+  if (bytes < 1024 * 1024) return t("{n} КБ", { n: Math.round(bytes / 1024) });
+  return t("{n} МБ", { n: (bytes / 1024 / 1024).toFixed(1) });
 }
 
 function linkHost(url) {
@@ -42,7 +42,7 @@ function renderMaterialsTabs() {
 
 async function loadMaterials() {
   if (materialsMilestoneId === null) {
-    materialsEl.replaceChildren(el("p", "empty", "Сначала создай milestone"));
+    materialsEl.replaceChildren(el("p", "empty", t("Сначала создай milestone")));
     return;
   }
   materialItems = await api(`/milestones/${materialsMilestoneId}/materials`);
@@ -80,9 +80,9 @@ function renderMaterials() {
   const root = el("div", "mat-root");
   root.append(...childrenOf(null).filter((i) => !keep || keep.has(i.id)).map((i) => renderMaterial(i, keep)));
   if (!keep) root.append(renderAddRow(null));
-  if (keep && !keep.size) root.append(el("p", "empty", "Ничего не найдено"));
+  if (keep && !keep.size) root.append(el("p", "empty", t("Ничего не найдено")));
   if (!keep && !materialItems.length) {
-    root.prepend(el("p", "mat-hint", "Пока пусто. Добавь папку или ссылку ниже — или перетащи сюда файлы."));
+    root.prepend(el("p", "mat-hint", t("Пока пусто. Добавь папку или ссылку ниже — или перетащи сюда файлы.")));
   }
   makeDropTarget(root, null);
   materialsEl.replaceChildren(root);
@@ -141,7 +141,7 @@ function renderMaterial(item, keep) {
     makeDropTarget(row, item.id);
     // «+» при наведении — показать строку добавления в этой папке (в пустой она видна всегда)
     const plus = el("button", "mat-plus", "+");
-    plus.title = "Добавить в папку";
+    plus.title = t("Добавить в папку");
     plus.addEventListener("click", (event) => {
       event.stopPropagation();
       node.classList.remove("collapsed");
@@ -228,11 +228,11 @@ function renderAddRow(parentId) {
   const input = el("input", "mat-add-input");
   // Полная подсказка — только в корне; в папках — коротко
   const folder = parentId !== null ? materialItems.find((i) => i.id === parentId) : null;
-  input.placeholder = folder ? `Добавить в «${folder.title}» — ссылка или папка`
-    : "Ссылка или название папки — Enter · #тег · :: заметка · ⌘V — файл";
+  input.placeholder = folder ? t("Добавить в «{title}» — ссылка или папка", { title: folder.title })
+    : t("Ссылка или название папки — Enter · #тег · :: заметка · ⌘V — файл");
   input.autocomplete = "off";
   const chips = el("div", "mat-add-chips");
-  const fileBtn = el("label", "mat-add-btn", "+ файл");
+  const fileBtn = el("label", "mat-add-btn", t("+ файл"));
   const fileInput = el("input");
   fileInput.type = "file";
   fileInput.multiple = true;
@@ -245,10 +245,10 @@ function renderAddRow(parentId) {
     const text = input.value.trim();
     if (!text) return chips.replaceChildren();
     const parsed = parseMaterial(text);
-    const parts = [parsed.kind === "link" ? `🔗 ссылка ${linkHost(parsed.url)}${parsed.title ? ` — «${parsed.title}»` : ""}`
-                                          : `📁 папка «${parsed.title}»`];
+    const parts = [parsed.kind === "link" ? t("🔗 ссылка {host}", { host: linkHost(parsed.url) }) + (parsed.title ? ` — «${parsed.title}»` : "")
+                                          : t("📁 папка «{title}»", { title: parsed.title })];
     if (parsed.tags) parts.push(parsed.tags.split(", ").map((t) => `#${t}`).join(" "));
-    if (parsed.note) parts.push(`заметка: ${parsed.note}`);
+    if (parsed.note) parts.push(t("заметка: {note}", { note: parsed.note }));
     chips.replaceChildren(...parts.map((t) => el("span", "chip", t)));
   });
   row.addEventListener("submit", async (event) => {
@@ -294,7 +294,7 @@ async function uploadFiles(files, parentId) {
   if (parentId !== null) materialsCollapsed.delete(parentId);
   await materialsAct(async () => {
     const resp = await fetch(`/api/milestones/${materialsMilestoneId}/materials/upload`, { method: "POST", body: form });
-    if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).error ?? `Ошибка ${resp.status}`);
+    if (!resp.ok) throw new Error((await resp.json().catch(() => ({}))).error ?? t("Ошибка {status}", { status: resp.status }));
   });
 }
 
@@ -352,10 +352,10 @@ function openMaterialMenu(item, x, y) {
     });
     return input;
   };
-  line("Название", field("title", ""));
-  if (item.kind === "link") line("Адрес", field("url", "https://…"));
-  line("Заметка", field("note", "что это и зачем", true));
-  line("Теги", field("tags", "через запятую: cka, видео"));
+  line(t("Название"), field("title", ""));
+  if (item.kind === "link") line(t("Адрес"), field("url", "https://…"));
+  line(t("Заметка"), field("note", t("что это и зачем"), true));
+  line(t("Теги"), field("tags", t("через запятую: cka, видео")));
 
   // Перенести: в корень или в любую папку, кроме себя и своих вложенных
   const inside = new Set([item.id]);
@@ -365,26 +365,26 @@ function openMaterialMenu(item, x, y) {
     for (const i of materialItems) if (i.parent_id !== null && inside.has(i.parent_id) && !inside.has(i.id)) { inside.add(i.id); grew = true; }
   }
   const move = el("select", "col-input mat-field");
-  move.append(new Option("— корень —", ""));
+  move.append(new Option(t("— корень —"), ""));
   for (const f of materialItems.filter((i) => i.kind === "folder" && !inside.has(i.id))) move.append(new Option(`📁 ${f.title}`, f.id));
   move.value = item.parent_id ?? "";
   move.addEventListener("change", () => save({ parent_id: move.value === "" ? null : Number(move.value) }));
-  line("Папка", move);
+  line(t("Папка"), move);
 
   const actions = el("div", "task-menu-due");
   if (item.kind === "file") {
-    const download = el("a", "chip-btn", "Скачать");
+    const download = el("a", "chip-btn", t("Скачать"));
     download.href = `${fileUrl(item)}?download=1`;
     actions.append(download);
   }
-  const remove = el("button", "chip-btn mat-delete", "Удалить");
+  const remove = el("button", "chip-btn mat-delete", t("Удалить"));
   remove.addEventListener("click", async () => {
     closeMaterialMenu();
     const count = item.kind === "folder" ? materialItems.filter((i) => inside.has(i.id)).length - 1 : 0;
     const yes = await confirmDialog({
-      title: `Удалить «${item.title}»?`,
-      text: count ? `Вместе с ней удалится всё внутри: ${count}.` : item.kind === "file" ? "Файл сотрётся с сервера." : "",
-      ok: "Удалить", danger: true,
+      title: t("Удалить «{title}»?", { title: item.title }),
+      text: count ? t("Вместе с ней удалится всё внутри: {n}.", { n: count }) : item.kind === "file" ? t("Файл сотрётся с сервера.") : "",
+      ok: t("Удалить"), danger: true,
     });
     if (yes) materialsAct(() => api(`/materials/${item.id}`, { method: "DELETE" }));
   });

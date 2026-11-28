@@ -95,9 +95,9 @@ async function ensureNetwork(view) {
     if (id === undefined) return;
     const rect = view.el.getBoundingClientRect();
     openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y,
-                 [{ label: "⤢ Показать отдельно", run: () => showSeparately(view, id) },
+                 [{ label: t("⤢ Показать отдельно"), run: () => showSeparately(view, id) },
                   // в список — к этой задаче, как из истории и поиска
-                  { label: "☰ Показать в списке", run: () => { location.hash = `#/list/${id}`; } }]);
+                  { label: t("☰ Показать в списке"), run: () => { location.hash = `#/list/${id}`; } }]);
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
@@ -334,10 +334,10 @@ function nodeLabel(task, hidden, full = false) {
 // Срок всегда в днях: «через 5 дней», «сегодня», «просрочено на 2 дня»
 function dueInDays(iso) {
   const { days } = describeDue(iso);
-  if (days === 0) return "сегодня";
+  if (days === 0) return t("сегодня");
   const n = Math.abs(days);
   const word = `${n} ${plural(n, "день", "дня", "дней")}`;
-  return days > 0 ? `через ${word}` : `просрочено на ${word}`;
+  return t(days > 0 ? "через {n}" : "просрочено на {n}", { n: word });
 }
 
 // Наведение в режиме «сокращённые»: у узла под мышью — полное название, у остальных — как было
@@ -643,10 +643,10 @@ const graphCrumbsEl = document.getElementById("graph-crumbs");
 function renderGraphCrumbs() {
   if (graphFilterId === null || !findTask(currentTrees, graphFilterId)) return graphCrumbsEl.replaceChildren();
   // «← Общий граф» (и Esc) — назад ко всему графу с отъездом камеры; «Все» в пути — то же самое
-  const back = el("button", "graph-back", "← Общий граф");
-  back.title = "Вернуться на общий граф (Esc)";
+  const back = el("button", "graph-back", t("← Общий граф"));
+  back.title = t("Вернуться на общий граф (Esc)");
   back.addEventListener("click", () => backToWhole(graphView));
-  const parts = crumbs(currentTrees, graphFilterId, "Все", "#/graph", (id) => `#/graph/${id}`);
+  const parts = crumbs(currentTrees, graphFilterId, t("Все"), "#/graph", (id) => `#/graph/${id}`);
   parts[0].addEventListener("click", (event) => { event.preventDefault(); backToWhole(graphView); });
   graphCrumbsEl.replaceChildren(back, ...parts);
 }
@@ -706,7 +706,7 @@ function crumbs(trees, id, startText, startHref, hrefFor) {
     return a;
   };
   const parts = [link(startText, startHref)];
-  if (!path) parts.push(el("span", "current", "Задача не найдена"));
+  if (!path) parts.push(el("span", "current", t("Задача не найдена")));
   else path.forEach((task, i) => parts.push(i === path.length - 1
     ? el("span", "current", task.title)
     : link(task.title, hrefFor(task.id))));
@@ -730,12 +730,12 @@ function milestoneItem(title, percent, id) {
 
 // Список milestones в панели: «Все» и каждый; наведение выделяет ветку, «↗» — показать отдельно
 function renderMilestones(trees) {
-  const all = milestoneItem("Все", "", null);
+  const all = milestoneItem(t("Все"), "", null);
   all.querySelector(".dot").classList.add("all");
   const items = trees.map((tree) => {
     const item = milestoneItem(tree.title, formatPercent(tree.percent), tree.id);
     const open = el("button", "separate", "↗");
-    open.title = "Показать отдельно";
+    open.title = t("Показать отдельно");
     open.addEventListener("click", (event) => {
       event.stopPropagation();
       location.hash = `#/list/${tree.id}`;
@@ -877,7 +877,7 @@ function setFrameRate(network, fps) {
   renderer._startRendering();
 }
 const fpsPicker = createSegmented(document.getElementById("fps-picker"),
-  [{ value: 60, label: "60 кадров" }, { value: 30, label: "30 кадров" }], (value) => {
+  [{ value: 60, label: t("60 кадров") }, { value: 30, label: t("30 кадров") }], (value) => {
     graphFps = value;
     try { localStorage.setItem("graphFps", value); } catch {}
   });
@@ -1007,8 +1007,8 @@ function renderCollapsedNote(trees) {
   note.hidden = collapsedVisible === 0;
   if (note.hidden) return;
   const hidden = hiddenDoneCount(trees);
-  note.querySelector("span").textContent = `Свёрнуто веток: ${collapsedVisible}` +
-    (hidden ? ` · внутри закрытых: ${hidden}` : "");
+  note.querySelector("span").textContent = t("Свёрнуто веток: {n}", { n: collapsedVisible }) +
+    (hidden ? t(" · внутри закрытых: {n}", { n: hidden }) : "");
 }
 
 // Развернуть все свёрнутые ветки графа
@@ -1024,7 +1024,7 @@ async function showGraph(id = null) {
   try {
     await ensureNetwork(graphView);
   } catch (err) {
-    graphView.el.textContent = `Ошибка: ${err.message}`;
+    graphView.el.textContent = t("Ошибка: {message}", { message: err.message });
     return;
   }
   if (graphFilterId !== id) {
@@ -1115,7 +1115,7 @@ function openGraphAdd(view, taskId) {
   const found = findTask(currentTrees, taskId);
   if (!found) return;
   graphAddParent = taskId;
-  graphAddInput.placeholder = `Новая подзадача в «${found.task.title}» — Enter`;
+  graphAddInput.placeholder = t("Новая подзадача в «{title}» — Enter", { title: found.task.title });
   graphAddInput.value = "";
   graphAddEl.hidden = false;
   placeGraphAdd(view);
@@ -1179,7 +1179,7 @@ try {
 } catch {}
 // Ряд кнопок 1 · 2 · 3 · все под «Вложенность» — всегда виден
 const labelsPicker = createSegmented(document.getElementById("labels-seg"),
-  LABEL_CHOICES.map((v) => ({ value: v, label: v === Infinity ? "все" : String(v) })), (value) => {
+  LABEL_CHOICES.map((v) => ({ value: v, label: v === Infinity ? t("все") : String(v) })), (value) => {
     labelLevels = value;
     try { localStorage.setItem("graphLabelLevels", labelLevels); } catch {}
     refreshGraphs();

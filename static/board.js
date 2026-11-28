@@ -29,7 +29,7 @@ function renderBoardTabs() {
 
 async function loadBoard() {
   if (boardMilestoneId === null) {
-    boardEl.replaceChildren(el("p", "empty", "Сначала создай milestone"));
+    boardEl.replaceChildren(el("p", "empty", t("Сначала создай milestone")));
     return;
   }
   boardData = await api(`/milestones/${boardMilestoneId}/board`);
@@ -50,7 +50,7 @@ async function boardAct(action) {
 
 function renderBoard() {
   const columns = boardData.columns.map(renderColumn);
-  const add = el("button", "board-add-col", "+ колонка");
+  const add = el("button", "board-add-col", t("+ колонка"));
   add.addEventListener("click", addColumn);
   boardEl.replaceChildren(...columns, add);
   if (typeof applyBoardFilter === "function") applyBoardFilter();
@@ -66,16 +66,16 @@ function renderColumn(column) {
   head.append(el("span", "col-title", column.title));
   if (column.is_done) head.append(el("span", "col-done-mark", "✓"));
   // Метка роли — только если название колонки само её не называет («Тема», «Подзадачи»)
-  const roleNames = { topic: "темы", children: "подзадачи тем" };
-  const ownName = { topic: "тема", children: "подзадачи" };
+  const roleNames = { topic: t("темы"), children: t("подзадачи тем") };
+  const ownName = { topic: t("тема"), children: t("подзадачи") };
   if (column.role && column.title.trim().toLowerCase() !== ownName[column.role]) {
     head.append(el("span", "col-role", roleNames[column.role]));
   }
   const count = el("span", full ? "col-count full" : "col-count",
     column.wip_limit ? `${column.count}/${column.wip_limit}` : String(column.count));
-  count.title = column.wip_limit ? "Задач / лимит" : "Задач";
+  count.title = column.wip_limit ? t("Задач / лимит") : t("Задач");
   const menu = el("button", "col-menu-btn", "⋯");
-  menu.title = "Настроить колонку";
+  menu.title = t("Настроить колонку");
   menu.addEventListener("click", (event) => openColumnMenu(column, event.currentTarget));
   head.append(count, menu);
 
@@ -103,7 +103,7 @@ function renderCard(card) {
     fill.style.width = `${(card.children_done / card.children) * 100}%`;
     progress.append(fill);
     item.append(progress);
-    meta.append(el("span", "card-repeat", `подзадачи ${card.children_done}/${card.children}`));
+    meta.append(el("span", "card-repeat", t("подзадачи {done}/{all}", { done: card.children_done, all: card.children })));
   }
   if (card.due_date) meta.append(renderDue(card));
   if (card.repeat_target) meta.append(el("span", "card-repeat", `${Math.min(card.repeat_done, card.repeat_target)}/${card.repeat_target}`));
@@ -215,14 +215,14 @@ function finishDrag() {
   boardAct(() => api(`/tasks/${card.id}/board`, { method: "POST", body: { column_id: target.column.id, index: target.index } }))
     .then(() => {
       // Закрыл перетаскиванием — можно вернуть: задача откроется и встанет в прежнюю колонку
-      if (closing) showUndo(`«${card.title}» закрыта`, () => api(`/tasks/${card.id}/board`, { method: "POST", body: { column_id: from } }));
+      if (closing) showUndo(t("«{title}» закрыта", { title: card.title }), () => api(`/tasks/${card.id}/board`, { method: "POST", body: { column_id: from } }));
     });
 }
 
 // --- «+ взять задачу»: поиск по открытым задачам milestone без подзадач, которых ещё нет на доске ---
 function renderTakeRow(column, full) {
   const row = el("div", "col-take");
-  const button = el("button", "col-take-btn", full ? "лимит колонки" : "+ взять задачу");
+  const button = el("button", "col-take-btn", full ? t("лимит колонки") : t("+ взять задачу"));
   button.disabled = Boolean(full);
   button.addEventListener("click", () => openTakeSearch(column, row));
   row.append(button);
@@ -250,7 +250,7 @@ function boardCandidates(query) {
 
 function openTakeSearch(column, row) {
   const input = el("input", "take-input");
-  input.placeholder = "Найти задачу — Enter взять, Esc отмена";
+  input.placeholder = t("Найти задачу — Enter взять, Esc отмена");
   const list = el("ul", "parent-list take-list");
   row.replaceChildren(input, list);
   let items = [];
@@ -261,16 +261,16 @@ function openTakeSearch(column, row) {
     list.replaceChildren(...items.map(({ task, path }, i) => {
       const li = el("li", i === index ? "selected" : "");
       li.append(el("span", "", task.title));
-      const notes = [path, task.due_date ? `срок: ${describeDue(task.due_date).text}` : "без срока"];
-      if (task.children.length) notes.push(`тема, подзадач: ${task.children.length}`);
-      if (task.status === "done") notes.push("закрыта — откроется");
+      const notes = [path, task.due_date ? t("срок: {due}", { due: describeDue(task.due_date).text }) : t("без срока")];
+      if (task.children.length) notes.push(t("тема, подзадач: {n}", { n: task.children.length }));
+      if (task.status === "done") notes.push(t("закрыта — откроется"));
       const sub = el("span", "path", notes.filter(Boolean).join(" · "));
       if (task.status === "done") li.classList.add("take-done");
       li.append(sub);
       li.addEventListener("mousedown", (event) => { event.preventDefault(); take(task); });
       return li;
     }));
-    if (!items.length) list.append(el("li", "path", "Нет подходящих задач без подзадач"));
+    if (!items.length) list.append(el("li", "path", t("Нет подходящих задач без подзадач")));
   };
   const close = () => { row.replaceWith(renderTakeRow(column, false)); };
   const take = async (task) => {
@@ -299,7 +299,7 @@ function openTakeSearch(column, row) {
 
 // Спросить срок (обязателен для доски); Esc — отмена → null
 function askDue(title) {
-  return pickDue({ title: "Нужен срок", text: `Чтобы взять «${title}» на доску, поставь срок.` });
+  return pickDue({ title: t("Нужен срок"), text: t("Чтобы взять «{title}» на доску, поставь срок.", { title }) });
 }
 
 // Окно выбора срока: сегодня / завтра / через 3 дня / через неделю / другая дата; если срок уже есть —
@@ -313,20 +313,20 @@ function pickDue({ title, text = "", current = null }) {
     const options = el("div", "due-options");
     const shift = (days) => { const d = new Date(); d.setDate(d.getDate() + days); return isoDate(d); };
     const finish = (value) => { window.removeEventListener("keydown", onKey, true); backdrop.remove(); resolve(value); };
-    [["Сегодня", 0], ["Завтра", 1], ["Через 3 дня", 3], ["Через неделю", 7]].forEach(([label, days], i) => {
+    [[t("Сегодня"), 0], [t("Завтра"), 1], [t("Через 3 дня"), 3], [t("Через неделю"), 7]].forEach(([label, days], i) => {
       const value = shift(days);
       const b = el("button", value === current ? "due-option on" : "due-option");
       // справа — день недели и число, например «пн, 30 нояб.»
       const [y, m, d] = value.split("-").map(Number);
       b.append(el("span", "", label), el("span", "due-option-date",
-        new Date(y, m - 1, d).toLocaleDateString("ru-RU", { weekday: "short", day: "numeric", month: "short" })));
+        new Date(y, m - 1, d).toLocaleDateString(LOCALE, { weekday: "short", day: "numeric", month: "short" })));
       b.addEventListener("click", () => finish(value));
       options.append(b);
       if (i === 0) setTimeout(() => b.focus());
     });
     // Другая дата: поле календаря
     const other = el("label", "due-option");
-    other.append(el("span", "", "Другая дата"));
+    other.append(el("span", "", t("Другая дата")));
     const date = el("input", "due-input");
     date.type = "date";
     if (current) date.value = current;
@@ -337,11 +337,11 @@ function pickDue({ title, text = "", current = null }) {
 
     const buttons = el("div", "dialog-buttons");
     if (current) {
-      const clear = el("button", "btn", "Убрать срок");
+      const clear = el("button", "btn", t("Убрать срок"));
       clear.addEventListener("click", () => finish(""));
       buttons.append(clear);
     }
-    const cancel = el("button", "btn", "Отмена");
+    const cancel = el("button", "btn", t("Отмена"));
     cancel.addEventListener("click", () => finish(null));
     buttons.append(cancel);
     box.append(buttons);
@@ -361,7 +361,7 @@ function pickDue({ title, text = "", current = null }) {
 // --- Колонки: добавить, меню (название, лимит, «готово», порядок, удалить) ---
 async function addColumn() {
   const position = boardData.columns.length;
-  await boardAct(() => api(`/milestones/${boardMilestoneId}/columns`, { method: "POST", body: { title: `Колонка ${position + 1}` } }));
+  await boardAct(() => api(`/milestones/${boardMilestoneId}/columns`, { method: "POST", body: { title: t("Колонка {n}", { n: position + 1 }) } }));
   const last = boardEl.querySelectorAll(".board-col");
   const column = boardData.columns.at(-1);
   if (column) openColumnMenu(column, last[last.length - 1].querySelector(".col-menu-btn"), true);
@@ -390,37 +390,37 @@ function openColumnMenu(column, anchor, focusTitle = false) {
   };
   title.addEventListener("keydown", (event) => { if (event.key === "Enter") { saveTitle(); closeColumnMenu(); } });
   title.addEventListener("blur", saveTitle);
-  line("Название", title);
+  line(t("Название"), title);
 
   const limit = el("input", "col-input col-limit");
   limit.type = "number";
   limit.min = "1";
-  limit.placeholder = "нет";
+  limit.placeholder = t("нет");
   limit.value = column.wip_limit ?? "";
   limit.addEventListener("change", () => {
     const value = limit.value.trim() === "" ? null : Math.round(Number(limit.value));
     if (value === null || value >= 1) save({ wip_limit: value });
   });
-  line("Лимит задач", limit);
+  line(t("Лимит задач"), limit);
 
   const done = el("input", "switch");
   done.type = "checkbox";
   done.checked = column.is_done;
-  done.title = "Задача в этой колонке считается выполненной";
+  done.title = t("Задача в этой колонке считается выполненной");
   done.addEventListener("change", () => save({ is_done: done.checked }));
-  line("Выполненные", done);
+  line(t("Выполненные"), done);
 
   const role = createSegmented(el("span"), [
-    { value: null, label: "обычная" }, { value: "topic", label: "темы" }, { value: "children", label: "подзадачи" }],
+    { value: null, label: t("обычная") }, { value: "topic", label: t("темы") }, { value: "children", label: t("подзадачи") }],
     (value) => save({ role: value }));
   role.set(column.role ?? null);
-  role.element.title = "Взятая задача с подзадачами встаёт в колонку тем, её подзадачи — в колонку подзадач";
-  line("Роль", role.element);
+  role.element.title = t("Взятая задача с подзадачами встаёт в колонку тем, её подзадачи — в колонку подзадач");
+  line(t("Роль"), role.element);
 
   const ids = boardData.columns.map((c) => c.id);
   const at = ids.indexOf(column.id);
   const shiftBox = el("div", "task-menu-due");
-  for (const [label, step] of [["← влево", -1], ["вправо →", 1]]) {
+  for (const [label, step] of [[t("← влево"), -1], [t("вправо →"), 1]]) {
     const b = el("button", "chip-btn", label);
     b.disabled = at + step < 0 || at + step >= ids.length;
     b.addEventListener("click", () => {
@@ -430,15 +430,15 @@ function openColumnMenu(column, anchor, focusTitle = false) {
     });
     shiftBox.append(b);
   }
-  line("Порядок", shiftBox);
+  line(t("Порядок"), shiftBox);
 
-  const remove = el("button", "row-delete", "✕ удалить колонку");
+  const remove = el("button", "row-delete", t("✕ удалить колонку"));
   remove.addEventListener("click", async () => {
     closeColumnMenu();
     const yes = await confirmDialog({
-      title: `Удалить колонку «${column.title}»?`,
-      text: column.count ? `Задачи из неё (${column.count}) уйдут с доски, но останутся в списке.` : "",
-      ok: "Удалить", danger: true,
+      title: t("Удалить колонку «{title}»?", { title: column.title }),
+      text: column.count ? t("Задачи из неё ({n}) уйдут с доски, но останутся в списке.", { n: column.count }) : "",
+      ok: t("Удалить"), danger: true,
     });
     if (yes) boardAct(() => api(`/columns/${column.id}`, { method: "DELETE" }));
   });

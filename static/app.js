@@ -135,14 +135,6 @@ function isoDate(d) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 }
 
-// Русское окончание по числу: 1 день, 3 дня, 5 дней, 11 дней, 21 день
-function plural(n, one, few, many) {
-  const mod10 = n % 10, mod100 = n % 100;
-  if (mod10 === 1 && mod100 !== 11) return one;
-  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return few;
-  return many;
-}
-
 // Срок словами: «сегодня», «завтра», «вчера» или «5 дек»; и сколько дней осталось (отрицательно — просрочено)
 function describeDue(iso) {
   const today = new Date();
@@ -150,10 +142,12 @@ function describeDue(iso) {
   const [y, m, d] = iso.split("-").map(Number);
   const due = new Date(y, m - 1, d);
   const days = Math.round((due - today) / 86400000);
-  const words = { 0: "сегодня", 1: "завтра", [-1]: "вчера" };
-  const months = ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
+  const words = { 0: t("сегодня"), 1: t("завтра"), [-1]: t("вчера") };
+  const months = LANG === "en"
+    ? ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"]
+    : ["янв", "фев", "мар", "апр", "мая", "июн", "июл", "авг", "сен", "окт", "ноя", "дек"];
   // До двух недель — сколько осталось («ещё 3 дня»), дальше — дата
-  const left = days >= 2 && days <= 14 ? `ещё ${days} ${plural(days, "день", "дня", "дней")}` : null;
+  const left = days >= 2 && days <= 14 ? t("ещё {n}", { n: `${days} ${plural(days, "день", "дня", "дней")}` }) : null;
   const text = words[days] ?? left ?? `${d} ${months[m - 1]}${y !== today.getFullYear() ? ` ${y}` : ""}`;
   return { text, days };
 }
@@ -163,7 +157,7 @@ function renderDue(task) {
   const { text, days } = describeDue(task.due_date);
   const tone = task.status === "done" ? "" : days < 0 ? " overdue" : days <= 1 ? " soon" : days <= 14 ? " left" : "";
   const badge = el("span", `due-badge${tone}`, text);
-  badge.title = `Срок: ${task.due_date}`;
+  badge.title = t("Срок: {date}", { date: task.due_date });
   return badge;
 }
 
@@ -196,7 +190,7 @@ function renderArrow(task, node) {
 // Кружок-чекбокс: закрыть или снова открыть задачу
 function renderCheck(task) {
   const check = el("button", "check");
-  check.title = task.status === "done" ? "Открыть снова" : "Закрыть";
+  check.title = task.status === "done" ? t("Открыть снова") : t("Закрыть");
   check.addEventListener("click", async () => {
     if (task.status === "done") return toggleDone(task);
     // Закрытие: пока список перерисовывается, задача держится видимой, потом растворяется
@@ -281,7 +275,7 @@ function renderTaskMenu() {
   }
   // Закрытая задача — сразу «вернуть»
   if (task.status === "done") {
-    const back = el("button", "chip-btn", "↩ Открыть снова");
+    const back = el("button", "chip-btn", t("↩ Открыть снова"));
     back.addEventListener("click", async () => {
       await act(() => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
       if (taskMenuId === task.id) renderTaskMenu();
@@ -300,33 +294,33 @@ function renderTaskMenu() {
     const picker = createSegmented(el("span"), SCALE.map((p) => ({ value: p, label: String(p) })),
       (value) => patchFromMenu({ story_points: value }));
     picker.set(task.story_points);
-    line("Оценка", picker.element);
+    line(t("Оценка"), picker.element);
   }
 
   const prio = el("input", "switch");
   prio.type = "checkbox";
   prio.checked = Boolean(task.priority);
   prio.addEventListener("change", () => patchFromMenu({ priority: prio.checked }));
-  line("Приоритет", prio);
+  line(t("Приоритет"), prio);
 
   // Срок: одна плашка; варианты открываются в окне
   const dueBox = el("div", "task-menu-due");
   // плашка как у «+ в темы»: без срока — «выбрать», со сроком — сам срок («ещё 3 дня»), клик — изменить
-  const dueBtn = el("button", "chip-btn", task.due_date ? describeDue(task.due_date).text : "выбрать");
-  if (task.due_date) dueBtn.title = "Изменить срок";
+  const dueBtn = el("button", "chip-btn", task.due_date ? describeDue(task.due_date).text : t("выбрать"));
+  if (task.due_date) dueBtn.title = t("Изменить срок");
   dueBtn.addEventListener("click", async () => {
-    const value = await pickDue({ title: task.due_date ? "Изменить срок" : "Задать срок", text: task.title,
+    const value = await pickDue({ title: task.due_date ? t("Изменить срок") : t("Задать срок"), text: task.title,
                                   current: task.due_date });
     if (value !== null) patchFromMenu({ due_date: value || null });
   });
   dueBox.append(dueBtn);
-  line("Срок", dueBox);
+  line(t("Срок"), dueBox);
 
   // Канбан: колонки доски milestone (текущая подсвечена) и «убрать»; колонки грузятся с сервера
   if (found.depth > 0) {
     const boardBox = el("div", "task-menu-due");
     boardBox.append(el("span", "task-menu-label", "…"));
-    line("Канбан", boardBox);
+    line(t("Канбан"), boardBox);
     fillBoardRow(task, boardBox);
   }
   taskMenu.replaceChildren(...rows);
@@ -335,7 +329,7 @@ function renderTaskMenu() {
 // Строка «Канбан» в меню задачи: кнопки колонок; тему (задачу с подзадачами) нельзя, если есть внуки
 async function fillBoardRow(task, box) {
   if (task.children.some((child) => child.children.length)) {
-    box.replaceChildren(el("span", "task-menu-label", "нельзя: у подзадач есть свои подзадачи"));
+    box.replaceChildren(el("span", "task-menu-label", t("нельзя: у подзадач есть свои подзадачи")));
     return;
   }
   const milestoneId = findPath(currentTrees, task.id)[0].id;
@@ -345,22 +339,22 @@ async function fillBoardRow(task, box) {
   // Уже на доске — где стоит и «убрать»; нет — одна кнопка «в темы»
   if (task.board_column_id) {
     const column = board.columns.find((c) => c.id === task.board_column_id);
-    const off = el("button", "btn", "Вернуть");
-    off.title = "Убрать с доски обратно в список (задача и подзадачи останутся как есть)";
+    const off = el("button", "btn", t("Вернуть"));
+    off.title = t("Убрать с доски обратно в список (задача и подзадачи останутся как есть)");
     off.addEventListener("click", async () => {
       await act(() => api(`/tasks/${task.id}/board`, { method: "DELETE" }));
       if (taskMenuId === task.id) renderTaskMenu();
     });
-    box.replaceChildren(el("span", "", `в «${column?.title ?? "?"}»`), off);
+    box.replaceChildren(el("span", "", t("в «{title}»", { title: column?.title ?? "?" })), off);
     return;
   }
   const topic = board.columns.find((c) => c.role === "topic");
   if (!topic) {
-    box.replaceChildren(el("span", "task-menu-label", "на доске нет колонки тем"));
+    box.replaceChildren(el("span", "task-menu-label", t("на доске нет колонки тем")));
     return;
   }
-  const add = el("button", "chip-btn", "+ в темы");
-  add.title = task.children.length ? "Задача встанет в «Тему», её подзадачи — в колонку подзадач" : "";
+  const add = el("button", "chip-btn", t("+ в темы"));
+  add.title = task.children.length ? t("Задача встанет в «Тему», её подзадачи — в колонку подзадач") : "";
   add.addEventListener("click", async () => {
     if (await takeToBoard(task, topic.id) && taskMenuId === task.id) renderTaskMenu();
   });
@@ -414,8 +408,8 @@ document.addEventListener("scroll", closeTaskMenu, true);
 
 // Кнопка «✕»: удалить задачу (с подтверждением), видна при наведении на строку
 function renderDelete(task) {
-  const button = el("button", "row-delete", "✕ удалить");
-  button.title = "Удалить";
+  const button = el("button", "row-delete", t("✕ удалить"));
+  button.title = t("Удалить");
   button.addEventListener("click", () => deleteTask(task));
   return button;
 }
@@ -424,7 +418,7 @@ function renderDelete(task) {
 function renderRepeat(task, repeats) {
   const button = el("button", "repeat-pill", `${repeats.done}/${repeats.total}`);
   if (task.status !== "done") button.append(el("span", "repeat-plus", "+1"));
-  button.title = "Клик — +1 повтор; правый клик или долгое нажатие — −1";
+  button.title = t("Клик — +1 повтор; правый клик или долгое нажатие — −1");
   const send = (delta) => act(() => api(`/tasks/${task.id}/repeat`, { method: "POST", body: { delta } }));
   let holdTimer = null;
   let held = false;
@@ -449,7 +443,7 @@ function renderRepeat(task, repeats) {
 // Значок копилки у milestone: баланс; клик — панель наград
 function renderPointsBadge(task) {
   const badge = el("button", "points-badge", `◆ ${pointsById.get(task.id) ?? 0}`);
-  badge.title = "Копилка и награды";
+  badge.title = t("Копилка и награды");
   badge.addEventListener("click", () => openWallet(task));
   return badge;
 }
@@ -460,8 +454,8 @@ function renderGrandToggle(task, node) {
   const button = el("button", "points-badge grand-toggle");
   const update = () => {
     const hidden = parents.every((c) => collapsed.has(c.id));
-    button.textContent = hidden ? "▸ показать подзадачи" : "▾ скрыть подзадачи";
-    button.title = hidden ? "Развернуть детей" : "Оставить только детей, их подзадачи свернуть";
+    button.textContent = hidden ? t("▸ показать подзадачи") : t("▾ скрыть подзадачи");
+    button.title = hidden ? t("Развернуть детей") : t("Оставить только детей, их подзадачи свернуть");
     return hidden;
   };
   update();
@@ -508,7 +502,7 @@ function renderNode(task, depth, maxW = maxWeight(task)) {
   if (checklist) {
     bar.classList.add("bar-checklist");
     fill.style.width = `${(checklist.done / checklist.total) * 100}%`;
-    bar.title = repeats ? "Повторы мультизадачи" : "Чек-лист в описании задачи";
+    bar.title = repeats ? t("Повторы мультизадачи") : t("Чек-лист в описании задачи");
   } else if (task.children.length < 2) {
     bar.classList.add("bar-off");
   }
@@ -608,15 +602,15 @@ function drawList() {
   listCrumbsEl.replaceChildren();
   if (listFocusId === null) {
     treeEl.replaceChildren(...currentTrees.map((tree) => renderNode(tree, 0)));
-    if (!currentTrees.length) treeEl.append(el("p", "empty", "Пока нет milestones"));
+    if (!currentTrees.length) treeEl.append(el("p", "empty", t("Пока нет milestones")));
     return;
   }
   const found = findTask(currentTrees, listFocusId);
   if (!found) {
-    treeEl.replaceChildren(el("p", "empty", currentTrees.length ? "Задача не найдена" : ""));
+    treeEl.replaceChildren(el("p", "empty", currentTrees.length ? t("Задача не найдена") : ""));
     return;
   }
-  listCrumbsEl.replaceChildren(...crumbs(currentTrees, listFocusId, "Все", "#/list", (id) => `#/list/${id}`));
+  listCrumbsEl.replaceChildren(...crumbs(currentTrees, listFocusId, t("Все"), "#/list", (id) => `#/list/${id}`));
   treeEl.replaceChildren(renderNode(found.task, found.depth, found.maxW));
 }
 
@@ -625,16 +619,16 @@ function applyTheme(theme) {
   document.documentElement.dataset.theme = theme;
   const themeButton = document.getElementById("theme-toggle");
   themeButton.textContent = theme === "light" ? "☾" : "☀";
-  themeButton.setAttribute("aria-label", theme === "light" ? "Ночь" : "День");
-  themeButton.title = theme === "light" ? "Включить ночь (T)" : "Включить день (T)";
+  themeButton.setAttribute("aria-label", theme === "light" ? t("Ночь") : t("День"));
+  themeButton.title = theme === "light" ? t("Включить ночь (T)") : t("Включить день (T)");
   for (const listener of themeListeners) listener(theme);
   renderAll();
 }
 
 // Темы: Сова (по умолчанию) и Север (Nord); режим (тёмный/светлый) — отдельно, у каждой темы оба
 const PALETTES = [
-  { id: "owl", name: "Сова", swatch: ["#011627", "#7fdbca"] },
-  { id: "nord", name: "Север", swatch: ["#2e3440", "#88c0d0"] },
+  { id: "owl", name: t("Сова"), swatch: ["#011627", "#7fdbca"] },
+  { id: "nord", name: t("Север"), swatch: ["#2e3440", "#88c0d0"] },
 ];
 
 function applyPalette(id) {
@@ -655,16 +649,25 @@ function renderAppearance() {
     b.addEventListener("click", () => { applyPalette(p.id); renderAppearance(); });
     return b;
   }));
-  const mode = createSegmented(el("span"), [{ value: "dark", label: "Тёмный" }, { value: "light", label: "Светлый" }],
+  const mode = createSegmented(el("span"), [{ value: "dark", label: t("Тёмный") }, { value: "light", label: t("Светлый") }],
     (value) => { try { localStorage.setItem("theme", value); } catch {} applyTheme(value); });
   mode.set(document.documentElement.dataset.theme || "dark");
   document.getElementById("mode-picker").replaceChildren(mode.element);
 }
 themeListeners.push(() => { if (document.getElementById("palette-picker")) renderAppearance(); });
 
+// Язык интерфейса: русский или английский; выбор помнится, страница перезагружается с новым языком
+const langPicker = createSegmented(document.getElementById("lang-picker"),
+  [{ value: "ru", label: "Русский" }, { value: "en", label: "English" }], (value) => {
+    if (value === LANG) return;
+    try { localStorage.setItem("lang", value); } catch {}
+    location.reload();
+  });
+langPicker.set(LANG);
+
 // Размер текста: масштаб интерфейса (кроме графа — у него свой зум); помнится в браузере
-const ZOOMS = [{ value: 0.9, label: "Мельче" }, { value: 1, label: "Обычный" },
-               { value: 1.15, label: "Крупнее" }, { value: 1.3, label: "Ещё крупнее" }];
+const ZOOMS = [{ value: 0.9, label: t("Мельче") }, { value: 1, label: t("Обычный") },
+               { value: 1.15, label: t("Крупнее") }, { value: 1.3, label: t("Ещё крупнее") }];
 function applyZoom(value) {
   document.documentElement.style.setProperty("--ui-zoom", value);
   try { localStorage.setItem("uiZoom", value); } catch {}
@@ -776,12 +779,12 @@ function toggleDone(task) {
     } catch (err) {
       if (err.status !== 409) throw err;
       const n = err.data.open_descendants;
-      const all = await confirmDialog({ title: `Закрыть «${task.title}» целиком?`,
-                                        text: `Внутри открытых задач: ${n}. Закроются все.`, ok: "Закрыть всё" });
+      const all = await confirmDialog({ title: t("Закрыть «{title}» целиком?", { title: task.title }),
+                                        text: t("Внутри открытых задач: {n}. Закроются все.", { n }), ok: t("Закрыть всё") });
       if (!all) return;
       await api(`/tasks/${task.id}/close`, { method: "POST", body: { force: true } });
     }
-    showUndo(`«${task.title}» закрыта`, () => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
+    showUndo(t("«{title}» закрыта", { title: task.title }), () => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
   });
 }
 
@@ -790,13 +793,13 @@ function openDoneList() {
   const backdrop = el("div", "dialog-backdrop");
   const box = el("div", "dialog done-dialog");
   const input = el("input", "take-input");
-  input.placeholder = "Найти среди выполненных";
+  input.placeholder = t("Найти среди выполненных");
   const list = el("ul", "parent-list done-list");
   const close = () => { window.removeEventListener("keydown", onKey, true); backdrop.remove(); };
   const ago = (doneAt) => {
     if (!doneAt) return "";
     const days = Math.floor((Date.now() - new Date(`${doneAt.replace(" ", "T")}Z`)) / 86400000);
-    return days <= 0 ? "сегодня" : days === 1 ? "вчера" : `${days} ${plural(days, "день", "дня", "дней")} назад`;
+    return days <= 0 ? t("сегодня") : days === 1 ? t("вчера") : t("{n} назад", { n: `${days} ${plural(days, "день", "дня", "дней")}` });
   };
   const render = () => {
     const q = input.value.trim().toLowerCase();
@@ -812,7 +815,7 @@ function openDoneList() {
       const li = el("li", "done-item");
       const text = el("div", "done-text");
       text.append(el("span", "", task.title), el("span", "path", [path, ago(task.done_at)].filter(Boolean).join(" · ")));
-      const back = el("button", "btn", "Вернуть");
+      const back = el("button", "btn", t("Вернуть"));
       back.addEventListener("click", async () => {
         await act(() => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
         render();
@@ -820,7 +823,7 @@ function openDoneList() {
       li.append(text, back);
       return li;
     }));
-    if (!items.length) list.append(el("li", "path", q ? "Ничего не найдено" : "Выполненных задач пока нет"));
+    if (!items.length) list.append(el("li", "path", q ? t("Ничего не найдено") : t("Выполненных задач пока нет")));
   };
   const onKey = (event) => {
     if (event.key !== "Escape") return;
@@ -828,7 +831,7 @@ function openDoneList() {
     event.stopImmediatePropagation();
     close();
   };
-  box.append(el("div", "dialog-title", "Выполненные"), input, list);
+  box.append(el("div", "dialog-title", t("Выполненные")), input, list);
   backdrop.append(box);
   document.body.append(backdrop);
   window.addEventListener("keydown", onKey, true);
@@ -847,7 +850,7 @@ let undoTimer = null;
 
 function showUndo(text, undo) {
   clearTimeout(undoTimer);
-  const button = el("button", "", "Вернуть");
+  const button = el("button", "", t("Вернуть"));
   button.addEventListener("click", async () => {
     undoEl.hidden = true;
     clearTimeout(undoTimer);
@@ -884,7 +887,7 @@ async function fadeOutTask(taskId, reload = true) {
 
 // Своё окно подтверждения вместо системного confirm: Enter — подтвердить, Esc или клик мимо — отмена.
 // Возвращает Promise<true/false>
-function confirmDialog({ title, text = "", ok = "Да", danger = false, cancel = "Отмена" }) {
+function confirmDialog({ title, text = "", ok = t("Да"), danger = false, cancel = t("Отмена") }) {
   return new Promise((resolve) => {
     const backdrop = el("div", "dialog-backdrop");
     const box = el("div", "dialog");
@@ -925,17 +928,17 @@ function confirmDialog({ title, text = "", ok = "Да", danger = false, cancel =
 }
 
 // Сообщение в окне сайта вместо системного alert: одна кнопка «Понятно» (Enter, Esc или клик мимо)
-function notify(text, title = "Не получилось") {
-  return confirmDialog({ title, text, ok: "Понятно", cancel: null });
+function notify(text, title = t("Не получилось")) {
+  return confirmDialog({ title, text: t(text), ok: t("Понятно"), cancel: null });
 }
 
 // Удалить ветку после подтверждения с числом задач
 async function deleteTask(task) {
   const n = countNodes(task);
   const yes = await confirmDialog({
-    title: `Удалить «${task.title}»?`,
-    text: n > 1 ? `Вместе с ней удалятся все задачи внутри: ${n - 1}.` : "",
-    ok: "Удалить", danger: true,
+    title: t("Удалить «{title}»?", { title: task.title }),
+    text: n > 1 ? t("Вместе с ней удалятся все задачи внутри: {n}.", { n: n - 1 }) : "",
+    ok: t("Удалить"), danger: true,
   });
   if (yes) act(() => api(`/tasks/${task.id}`, { method: "DELETE" }));
 }
@@ -951,8 +954,8 @@ function makeAddRow(parentId, persistent, parentTitle) {
   form.dataset.parent = parentId;
   const input = el("input");
   input.placeholder = persistent
-    ? `Новая задача в «${parentTitle}» — Enter`
-    : "Новая подзадача — Enter и следующая, Esc — закрыть";
+    ? t("Новая задача в «{title}» — Enter", { title: parentTitle })
+    : t("Новая подзадача — Enter и следующая, Esc — закрыть");
   input.autocomplete = "off";
   form.append(el("span", "sub-plus", "+"), input);
 
@@ -1030,8 +1033,8 @@ function closeSubInput() {
 
 // Кнопка «+» в строке (видна при наведении): открыть поле новой подзадачи
 function renderAddSub(task) {
-  const button = el("button", "add-sub", "+ подзадача");
-  button.title = "Добавить подзадачу";
+  const button = el("button", "add-sub", t("+ подзадача"));
+  button.title = t("Добавить подзадачу");
   button.addEventListener("click", () => openSubInput(task.id));
   return button;
 }
@@ -1042,9 +1045,9 @@ document.getElementById("backup-file").addEventListener("change", async (event) 
   event.target.value = "";
   if (!file) return;
   const yes = await confirmDialog({
-    title: `Восстановить из «${file.name}»?`,
-    text: "Все текущие задачи, доски и награды заменятся данными из файла. Копия текущей базы останется на сервере.",
-    ok: "Восстановить", danger: true,
+    title: t("Восстановить из «{name}»?", { name: file.name }),
+    text: t("Все текущие задачи, доски и награды заменятся данными из файла. Копия текущей базы останется на сервере."),
+    ok: t("Восстановить"), danger: true,
   });
   if (!yes) return;
   const form = new FormData();
@@ -1052,13 +1055,13 @@ document.getElementById("backup-file").addEventListener("change", async (event) 
   const resp = await fetch("/api/restore", { method: "POST", body: form });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    notify(`${data.error ?? resp.status}`, "Не восстановлено");
+    notify(t(`${data.error ?? resp.status}`), t("Не восстановлено"));
     return;
   }
   for (const key of ["history", "collapsed", "graphCollapsed"]) {
     try { localStorage.removeItem(key); } catch {}
   }
-  await notify(`Задач: ${data.restored.tasks}, наград: ${data.restored.rewards}.`, "Восстановлено");
+  await notify(t("Задач: {tasks}, наград: {rewards}.", data.restored), t("Восстановлено"));
   location.hash = "#/list";
   location.reload();
 });
@@ -1066,11 +1069,10 @@ document.getElementById("backup-file").addEventListener("change", async (event) 
 // «Удалить все данные»: подтверждение словом, затем удаление на сервере и сброс состояния вида в браузере
 document.getElementById("reset-all").addEventListener("click", async () => {
   const answer = prompt(
-    "Это удалит ВСЕ milestones, задачи, награды и историю баллов.\n" +
-    "Вернуть можно только из бэкапа.\n\nЧтобы подтвердить, напиши: удалить");
+    t("Это удалит ВСЕ milestones, задачи, награды и историю баллов.\nВернуть можно только из бэкапа.\n\nЧтобы подтвердить, напиши: удалить"));
   if (answer === null) return;
-  if (answer.trim().toLowerCase() !== "удалить") {
-    notify("Нужно написать слово «удалить».", "Не удалено");
+  if (answer.trim().toLowerCase() !== t("удалить")) {
+    notify(t("Нужно написать слово «удалить»."), t("Не удалено"));
     return;
   }
   try {
@@ -1149,4 +1151,4 @@ document.addEventListener("DOMContentLoaded", route);
 
 initShowDone();
 applyTheme(document.documentElement.dataset.theme || "dark");
-loadTree().catch((err) => treeEl.replaceChildren(el("p", "empty", `Ошибка: ${err.message}`)));
+loadTree().catch((err) => treeEl.replaceChildren(el("p", "empty", t("Ошибка: {message}", { message: err.message }))));

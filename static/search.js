@@ -6,7 +6,7 @@ let searchHits = [];
 let searchActive = 0;
 
 const statusPicker = createSegmented(document.getElementById("search-status"),
-  [{ value: "all", label: "Все" }, { value: "open", label: "Открытые" }, { value: "done", label: "Закрытые" }],
+  [{ value: "all", label: t("Все") }, { value: "open", label: t("Открытые") }, { value: "done", label: t("Закрытые") }],
   () => runSearch());
 
 // Все задачи плоским списком: сама задача, путь, глубина
@@ -90,7 +90,7 @@ function runSearch() {
     li.addEventListener("click", () => openHit(hit, false));
     return li;
   }));
-  if (!searchHits.length) searchResultsEl.append(el("li", "path", "Ничего не найдено"));
+  if (!searchHits.length) searchResultsEl.append(el("li", "path", t("Ничего не найдено")));
   searchResultsEl.querySelector(".active")?.scrollIntoView({ block: "nearest" });
 }
 

@@ -33,7 +33,7 @@ function renderHistory() {
     if (task.priority) li.append(el("span", "mark priority", "⚑"));
     if (depth !== 0 && isBig(task)) {
       const big = el("span", "mark big", "▦");
-      big.title = "Большая: больше одного уровня вложенности";
+      big.title = t("Большая: больше одного уровня вложенности");
       li.append(big);
     }
     // клик — поднять задачу наверх сразу (если она уже открыта в списке, адрес не меняется
@@ -60,7 +60,7 @@ function renderHistory() {
     return li;
   });
   historyListEl.replaceChildren(...items);
-  if (!items.length) historyListEl.append(el("li", "empty-line", "Открытые задачи появятся здесь"));
+  if (!items.length) historyListEl.append(el("li", "empty-line", t("Открытые задачи появятся здесь")));
 }
 
 // Ширина панели: тянуть за правый край, 180–480 px, помнится

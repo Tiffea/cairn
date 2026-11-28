@@ -34,7 +34,7 @@ function loadAsset(url) {
       if (isCss) { tag.rel = "stylesheet"; tag.href = url; } else { tag.src = url; }
       tag.dataset.asset = url;
       tag.onload = resolve;
-      tag.onerror = () => { assetLoads.delete(url); reject(new Error(`не загрузилось: ${url}`)); };
+      tag.onerror = () => { assetLoads.delete(url); reject(new Error(t("не загрузилось: {url}", { url }))); };
       document.head.append(tag);
     }));
   }
@@ -57,10 +57,10 @@ async function ensureMarkdownEditor() {
     height: "auto",
     minHeight: "300px",
     theme: document.documentElement.dataset.theme === "light" ? "light" : "dark",
-    language: "ru-RU",
+    language: LANG === "en" ? "en-US" : "ru-RU",
     usageStatistics: false,
     hideModeSwitch: true,
-    placeholder: "Описание…",
+    placeholder: t("Описание…"),
     toolbarItems: [["task", "ul", "ol"]],
   });
   markdownEditor.on("change", () => {
@@ -76,13 +76,13 @@ function setStatus(text) {
 
 // Отправить изменения на сервер
 async function save(fields) {
-  setStatus("Сохранение…");
+  setStatus(t("Сохранение…"));
   try {
     const task = await api(`/tasks/${editorTask.id}`, { method: "PATCH", body: fields });
     editorTask = { ...editorTask, ...task };
-    setStatus("Сохранено");
+    setStatus(t("Сохранено"));
   } catch (err) {
-    setStatus(`Ошибка: ${err.message}`);
+    setStatus(t("Ошибка: {message}", { message: t(err.message) }));
   }
 }
 
@@ -90,7 +90,7 @@ async function save(fields) {
 function scheduleSave(fields, delay = 0) {
   clearTimeout(saveTimer);
   pendingSave = { ...pendingSave, ...fields };
-  setStatus("Изменено");
+  setStatus(t("Изменено"));
   saveTimer = setTimeout(flushSave, delay);
 }
 
@@ -117,7 +117,7 @@ async function openEditor(task) {
   spPicker.set(task.story_points);
   apPicker.set(task.actual_points ?? null);
   apPicker.setDisabled(task.children.length > 0);
-  document.getElementById("editor-ap").title = task.children.length ? "У родителя вес считается по детям" : "";
+  document.getElementById("editor-ap").title = task.children.length ? t("У родителя вес считается по детям") : "";
   renderLocation();
   renderDone();
   renderRelated();
@@ -132,7 +132,7 @@ async function openEditor(task) {
     md.setMarkdown(task.description || "", false);
     filling = false;
   } catch (err) {
-    setStatus(`Ошибка: ${err.message}`);
+    setStatus(t("Ошибка: {message}", { message: t(err.message) }));
   }
 }
 
@@ -155,7 +155,7 @@ titleInput.addEventListener("blur", async () => {
   if (!text) { titleInput.value = editorTask.title; return; }
   if (text === editorTask.title) return;
   await flushSave();
-  setStatus("Сохранение…");
+  setStatus(t("Сохранение…"));
   try {
     const notes = await applySmartRename(editorTask, text);
     await loadTree();
@@ -170,9 +170,9 @@ titleInput.addEventListener("blur", async () => {
     dueInput.value = fresh.due_date ?? "";
     showDue(Boolean(fresh.due_date));
     renderLocation();
-    setStatus(notes.length ? `Сохранено: ${notes.join(", ")}` : "Сохранено");
+    setStatus(notes.length ? t("Сохранено: {notes}", { notes: notes.join(", ") }) : t("Сохранено"));
   } catch (err) {
-    setStatus(`Ошибка: ${err.message}`);
+    setStatus(t("Ошибка: {message}", { message: t(err.message) }));
   }
 });
 titleInput.addEventListener("keydown", (event) => {
@@ -196,8 +196,8 @@ priorityInput.addEventListener("change", () => scheduleSave({ priority: priority
 function renderDone() {
   const done = editorTask.status === "done";
   doneBtn.classList.toggle("is-done", done);
-  doneBtn.textContent = done ? "✓ Выполнена" : "○ Отметить выполненной";
-  doneBtn.title = done ? "Открыть снова" : "Закрыть задачу";
+  doneBtn.textContent = done ? t("✓ Выполнена") : t("○ Отметить выполненной");
+  doneBtn.title = done ? t("Открыть снова") : t("Закрыть задачу");
 }
 doneBtn.addEventListener("click", async () => {
   await flushSave();
@@ -212,7 +212,7 @@ doneBtn.addEventListener("click", async () => {
     return fadeOutTask(id);
   }
   renderDone();
-  setStatus("Открыта снова");
+  setStatus(t("Открыта снова"));
 });
 
 // Срок: пока его нет — кнопка «+ срок» (пустое поле даты Safari рисует сегодняшним числом, это путает);
@@ -241,7 +241,7 @@ repeatInput.addEventListener("change", () => {
   if (value === "") return scheduleSave({ repeat_target: null });
   const number = Math.round(Number(value));
   if (number >= 2 && number <= 100) scheduleSave({ repeat_target: number });
-  else setStatus("Повторов: от 2 до 100 или пусто");
+  else setStatus(t("Повторов: от 2 до 100 или пусто"));
 });
 
 // Закрытие: кнопка «←» и Esc
@@ -276,10 +276,10 @@ function renderRelated() {
     return row;
   };
   const parts = [];
-  if (parent) parts.push(el("div", "related-label", "Выше"), item(parent, "up"));
-  parts.push(el("div", "related-label", found.task.children.length ? `Ниже · ${found.task.children.length}` : "Ниже"),
+  if (parent) parts.push(el("div", "related-label", t("Выше")), item(parent, "up"));
+  parts.push(el("div", "related-label", found.task.children.length ? t("Ниже · {n}", { n: found.task.children.length }) : t("Ниже")),
              ...found.task.children.map((child) => item(child, "down")), relatedAddRow());
-  relatedEl.replaceChildren(el("div", "related-heading", "Связанные"), ...parts);
+  relatedEl.replaceChildren(el("div", "related-heading", t("Связанные")), ...parts);
 }
 
 // Меню связанной задачи: «Показать на графе» — закрыть редактор и подлететь к узлу; «Открыть»
@@ -288,13 +288,13 @@ relatedMenu.hidden = true;
 document.body.append(relatedMenu);
 
 function openRelatedMenu(task, x, y) {
-  const show = el("button", "chip-btn", "◉ Показать на графе");
+  const show = el("button", "chip-btn", t("◉ Показать на графе"));
   show.addEventListener("click", async () => {
     relatedMenu.hidden = true;
     await closeEditor();
     focusOnGraph(task.id);
   });
-  const open = el("button", "chip-btn", "Открыть");
+  const open = el("button", "chip-btn", t("Открыть"));
   open.addEventListener("click", async () => {
     relatedMenu.hidden = true;
     await flushSave();
@@ -319,7 +319,7 @@ window.addEventListener("keydown", (event) => {
 function relatedAddRow() {
   const form = el("form", "sub-input persistent related-add");
   const input = el("input");
-  input.placeholder = "Новая подзадача — Enter · ! *3 x5 @5.12 :: …";
+  input.placeholder = t("Новая подзадача — Enter · ! *3 x5 @5.12 :: …");
   input.autocomplete = "off";
   form.append(el("span", "sub-plus", "+"), input);
   form.addEventListener("submit", async (event) => {
@@ -333,9 +333,9 @@ function relatedAddRow() {
       editorTask = findTask(currentTrees, editorTask.id).task;
       renderRelated();
       relatedEl.querySelector(".related-add input")?.focus();
-      setStatus("Подзадача добавлена");
+      setStatus(t("Подзадача добавлена"));
     } catch (err) {
-      setStatus(`Ошибка: ${err.message}`);
+      setStatus(t("Ошибка: {message}", { message: t(err.message) }));
     }
   });
   input.addEventListener("keydown", (event) => {
@@ -354,7 +354,7 @@ let moveItems = [];
 function renderLocation() {
   const path = findPath(currentTrees, editorTask.id) || [];
   const parents = path.slice(0, -1).map((t) => t.title);
-  moveBtn.textContent = parents.length ? parents.join(" › ") : "Верхний уровень (milestone)";
+  moveBtn.textContent = parents.length ? parents.join(" › ") : t("Верхний уровень (milestone)");
 }
 
 function closeMovePop() {
@@ -364,7 +364,7 @@ function closeMovePop() {
 function renderMoveList() {
   const own = subtreeIds(findTask(currentTrees, editorTask.id).task);
   moveItems = findParents(moveSearch.value).filter((t) => !own.has(t.id) && t.id !== editorTask.parent_id);
-  const root = editorTask.parent_id !== null ? [{ id: null, title: "Верхний уровень — сделать milestone", path: "" }] : [];
+  const root = editorTask.parent_id !== null ? [{ id: null, title: t("Верхний уровень — сделать milestone"), path: "" }] : [];
   moveItems = [...moveItems.slice(0, 30), ...root];
   moveListEl.replaceChildren(...moveItems.map((t, i) => {
     const li = el("li", i === 0 ? "selected" : "");
@@ -373,7 +373,7 @@ function renderMoveList() {
     li.addEventListener("mousedown", (event) => { event.preventDefault(); moveTo(t.id); });
     return li;
   }));
-  if (!moveItems.length) moveListEl.append(el("li", "path", "Ничего не найдено"));
+  if (!moveItems.length) moveListEl.append(el("li", "path", t("Ничего не найдено")));
 }
 
 async function moveTo(parentId) {
@@ -384,9 +384,9 @@ async function moveTo(parentId) {
     editorTask = findTask(currentTrees, editorTask.id).task;
     renderLocation();
     renderRelated();
-    setStatus("Перенесено");
+    setStatus(t("Перенесено"));
   } catch (err) {
-    setStatus(`Ошибка: ${err.message}`);
+    setStatus(t("Ошибка: {message}", { message: t(err.message) }));
   }
 }
 

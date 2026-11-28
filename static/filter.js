@@ -38,7 +38,7 @@ function filterMatches(task) {
 }
 
 // --- Строка фильтра: поле текста · «Фильтр ▾» (панель с условиями) · включённые условия плашками с ✕ ---
-const FILTER_DUE = [["overdue", "просрочено"], ["today", "сегодня"], ["week", "неделя"], ["none", "без срока"]];
+const FILTER_DUE = [["overdue", t("просрочено")], ["today", t("сегодня")], ["week", t("неделя")], ["none", t("без срока")]];
 
 function changeFilter(update) {
   update(taskFilter);
@@ -50,15 +50,15 @@ function changeFilter(update) {
 function activeChips(onBoard) {
   const f = taskFilter;
   const items = [];
-  if (f.priority) items.push(["⚑ приоритет", (x) => { x.priority = false; }]);
-  if (f.due) items.push([`срок: ${FILTER_DUE.find(([v]) => v === f.due)[1]}`, (x) => { x.due = null; }]);
-  if (f.points !== null) items.push([`оценка ${f.points}`, (x) => { x.points = null; }]);
+  if (f.priority) items.push([t("⚑ приоритет"), (x) => { x.priority = false; }]);
+  if (f.due) items.push([t("срок: {due}", { due: FILTER_DUE.find(([v]) => v === f.due)[1] }), (x) => { x.due = null; }]);
+  if (f.points !== null) items.push([t("оценка {n}", { n: f.points }), (x) => { x.points = null; }]);
   if (f.repeat) items.push(["×N", (x) => { x.repeat = false; }]);
-  if (f.board && !onBoard) items.push(["в канбане", (x) => { x.board = false; }]);
+  if (f.board && !onBoard) items.push([t("в канбане"), (x) => { x.board = false; }]);
   return items.map(([label, off]) => {
     const chip = el("button", "filter-chip");
     chip.append(el("span", "", label), el("span", "filter-chip-x", "✕"));
-    chip.title = "Снять";
+    chip.title = t("Снять");
     chip.addEventListener("click", () => changeFilter(off));
     return chip;
   });
@@ -85,14 +85,14 @@ function renderFilterPanel() {
     b.addEventListener("click", () => changeFilter(update));
     return b;
   };
-  line("Приоритет", chip("⚑ только с приоритетом", f.priority, (x) => { x.priority = !x.priority; }));
-  line("Срок", ...FILTER_DUE.map(([value, label]) => chip(label, f.due === value, (x) => { x.due = x.due === value ? null : value; })));
-  line("Оценка", ...[1, 2, 3, 4, 5].map((p) => chip(String(p), f.points === p, (x) => { x.points = x.points === p ? null : p; })));
-  const kinds = [chip("×N мультизадачи", f.repeat, (x) => { x.repeat = !x.repeat; })];
-  if (!filterPanelOnBoard) kinds.push(chip("в канбане", f.board, (x) => { x.board = !x.board; }));
-  line("Ещё", ...kinds);
+  line(t("Приоритет"), chip(t("⚑ только с приоритетом"), f.priority, (x) => { x.priority = !x.priority; }));
+  line(t("Срок"), ...FILTER_DUE.map(([value, label]) => chip(label, f.due === value, (x) => { x.due = x.due === value ? null : value; })));
+  line(t("Оценка"), ...[1, 2, 3, 4, 5].map((p) => chip(String(p), f.points === p, (x) => { x.points = x.points === p ? null : p; })));
+  const kinds = [chip(t("×N мультизадачи"), f.repeat, (x) => { x.repeat = !x.repeat; })];
+  if (!filterPanelOnBoard) kinds.push(chip(t("в канбане"), f.board, (x) => { x.board = !x.board; }));
+  line(t("Ещё"), ...kinds);
   if (filterActive()) {
-    const reset = el("button", "filter-reset", "сбросить всё");
+    const reset = el("button", "filter-reset", t("сбросить всё"));
     reset.addEventListener("click", () => { taskFilter = { ...FILTER_DEFAULT }; saveFilter(); refreshFilter(); });
     rows.push(reset);
   }
@@ -118,7 +118,7 @@ window.addEventListener("keydown", (event) => {
 
 function renderFilterBar(container, onBoard) {
   const count = activeChips(onBoard).length;
-  const button = el("button", count ? "filter-btn on" : "filter-btn", count ? `Фильтр · ${count}` : "Фильтр");
+  const button = el("button", count ? "filter-btn on" : "filter-btn", count ? t("Фильтр · {n}", { n: count }) : t("Фильтр"));
   button.append(el("span", "filter-caret", "▾"));
   button.addEventListener("click", () => {
     if (!filterPanel.hidden) { filterPanel.hidden = true; return; }
@@ -138,7 +138,7 @@ function textInput(container) {
   if (!filterInputs.has(container)) {
     const wrap = el("div", "filter-text");
     const input = el("input");
-    input.placeholder = "Текст — в названии и описании";
+    input.placeholder = t("Текст — в названии и описании");
     input.addEventListener("input", () => {
       taskFilter.text = input.value;
       saveFilter();
@@ -193,7 +193,7 @@ function applyListFilter() {
     n.classList.toggle("filter-path", keep.has(id) && !match.has(id));
   });
   treeEl.querySelector(".filter-empty")?.remove();
-  if (!match.size) treeEl.append(el("p", "empty filter-empty", "Под фильтр ничего не подходит"));
+  if (!match.size) treeEl.append(el("p", "empty filter-empty", t("Под фильтр ничего не подходит")));
 }
 
 // Доска: неподходящие карточки прячутся (счётчики колонок не меняются)
