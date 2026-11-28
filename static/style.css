@@ -1041,7 +1041,6 @@ body.sidebar .graph-panel { top: 16px; }
 .act-nav .btn { padding: 4px 12px; font-size: 16px; }
 .act-nav .btn:disabled { opacity: 0.35; cursor: default; }
 .act-range { min-width: 150px; text-align: center; font-weight: 600; }
-.act-nav .segmented { margin-left: auto; }
 .act-grid { --cell: 13px; --gap: 3px; display: flex; gap: var(--gap); overflow-x: auto; padding-bottom: 4px; }
 .act-grid.act-year { --cell: 13px; --gap: 3px; }
 .act-weekdays, .act-week { display: flex; flex-direction: column; gap: var(--gap); }
@@ -1075,7 +1074,6 @@ body.sidebar .graph-panel { top: 16px; }
 .act-day-list li:hover { border-color: var(--fill); }
 .act-day-path { color: var(--muted); font-size: 12px; margin-top: 2px; }
 @media (max-width: 520px) {
-  .act-nav .segmented { margin-left: 0; }
 }
 
 /* Приложение на телефоне (с домашнего экрана): системная полоса сверху прозрачная, внизу — полоска «домой».
@@ -1102,10 +1100,7 @@ body.compact .compact-bar { top: var(--safe-top); }
   input, textarea, select { font-size: 16px !important; }
 }
 
-/* Активность, 4 недели: календарь — 7 столбцов (пн–вс), строка на неделю; компактные квадраты */
-.act-calendar { --cell: 34px; display: grid; grid-template-columns: repeat(7, var(--cell)); gap: 5px; }
-.act-wd { font-size: 11px; color: var(--muted); text-align: center; }
-.act-calendar .act-cell { font-size: 12px; }
+/* Активность: сетка за год и легенда одной ширины, ниже — серия */
 .act-box { width: fit-content; max-width: 100%; }
 .act-streak { display: block; margin-top: 14px; color: var(--muted); font-size: 14px; }
 .act-legend span:first-child { margin-right: 4px; }
