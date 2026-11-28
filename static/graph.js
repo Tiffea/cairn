@@ -95,7 +95,9 @@ async function ensureNetwork(view) {
     if (id === undefined) return;
     const rect = view.el.getBoundingClientRect();
     openTaskMenu(id, rect.left + params.pointer.DOM.x, rect.top + params.pointer.DOM.y,
-                 [{ label: "⤢ Показать отдельно", run: () => showSeparately(view, id) }]);
+                 [{ label: "⤢ Показать отдельно", run: () => showSeparately(view, id) },
+                  // в список — к этой задаче, как из истории и поиска
+                  { label: "☰ Показать в списке", run: () => { location.hash = `#/list/${id}`; } }]);
   };
   view.network.on("oncontext", (params) => { params.event.preventDefault(); nodeMenu(params); });
   view.network.on("hold", nodeMenu);
