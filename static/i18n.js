@@ -268,10 +268,8 @@ const EN = {
 
   // Активность
   "Активность": "Activity",
-  "Серия": "Streak",
+  "🔥 Серия {n} · лучшая {best}": "🔥 Streak {n} · best {best}",
   "Дни подряд, когда закрыта хотя бы одна задача. Сегодня ещё можно продолжить": "Days in a row with at least one closed task. You can still continue it today",
-  "Лучшая серия": "Best streak",
-  "Закрыто за период": "Closed in period",
   "Раньше": "Earlier",
   "Позже": "Later",
   "4 недели": "4 weeks",

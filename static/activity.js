@@ -80,23 +80,12 @@ function renderActivity() {
   const start = addDays(end, -(activityRange - 1));
   const year = activityRange > 28;
 
-  // Итоги: серия, лучшая серия, закрыто за период
-  let total = 0;
-  for (let d = new Date(start); d <= end; d = addDays(d, 1)) total += days.get(dayKey(d))?.length ?? 0;
+  // Серия — одной строкой рядом с легендой (без отдельных карточек)
   const { current, best } = streaks(days);
-  const stat = (value, label, hint) => {
-    const box = el("div", "act-stat");
-    box.append(el("div", "act-stat-value", value), el("div", "act-stat-label", label));
-    if (hint) box.title = hint;
-    return box;
-  };
   const daysWord = (n) => `${n} ${plural(n, "день", "дня", "дней")}`;
-  const stats = el("div", "act-stats");
-  stats.append(
-    stat(`🔥 ${daysWord(current)}`, t("Серия"), t("Дни подряд, когда закрыта хотя бы одна задача. Сегодня ещё можно продолжить")),
-    stat(daysWord(best), t("Лучшая серия")),
-    stat(String(total), t("Закрыто за период")),
-  );
+  const streak = el("span", "act-streak",
+    t("🔥 Серия {n} · лучшая {best}", { n: daysWord(current), best: daysWord(best) }));
+  streak.title = t("Дни подряд, когда закрыта хотя бы одна задача. Сегодня ещё можно продолжить");
 
   // Шапка периода: ‹ даты › и 4 недели / год
   const nav = el("div", "act-nav");
@@ -126,37 +115,45 @@ function renderActivity() {
   mode.set(activityRange);
   nav.append(prev, range, next, mode.element);
 
-  // Сетка: столбец — неделя, строка — день недели (пн сверху); будущие дни пустые и бледные
-  const grid = el("div", `act-grid${year ? " act-year" : ""}`);
-  const weekdays = el("div", "act-weekdays");
-  for (let i = 0; i < 7; i++) {
-    weekdays.append(el("span", "", addDays(new Date(2024, 0, 1), i).toLocaleDateString(LOCALE, { weekday: "short" })));
-  }
-  const weeks = el("div", "act-weeks");
-  for (let w = 0; w < activityRange / 7; w++) {
-    const column = el("div", "act-week");
-    const monday = addDays(start, w * 7);
-    // подпись месяца над неделей, в которой он начинается (в годовом виде)
-    const month = el("span", "act-month");
-    if (year && (w === 0 || monday.getMonth() !== addDays(monday, -7).getMonth())) {
-      month.textContent = monday.toLocaleDateString(LOCALE, { month: "short" });
+  // Ячейка дня: цвет по числу закрытых задач; будущие дни бледные и не нажимаются
+  const dayCell = (date, withNumber) => {
+    const key = dayKey(date);
+    const count = days.get(key)?.length ?? 0;
+    const future = date > today;
+    const cell = el("button", `act-cell l${activityLevel(count)}${future ? " future" : ""}${key === activityDay ? " selected" : ""}${key === dayKey(today) ? " today" : ""}`);
+    if (withNumber) cell.textContent = date.getDate();
+    cell.title = `${formatDay(date, true)}: ${count} ${plural(count, "задача", "задачи", "задач")}`;
+    cell.disabled = future;
+    cell.addEventListener("click", () => { activityDay = activityDay === key ? null : key; renderActivity(); });
+    return cell;
+  };
+  const weekdayName = (i) => addDays(new Date(2024, 0, 1), i).toLocaleDateString(LOCALE, { weekday: "short" });
+
+  let grid;
+  if (!year) {
+    // 4 недели — как календарь: строка — неделя, столбцы — дни недели (пн слева), сверху их названия
+    grid = el("div", "act-calendar");
+    for (let i = 0; i < 7; i++) grid.append(el("span", "act-wd", weekdayName(i)));
+    for (let d = 0; d < activityRange; d++) grid.append(dayCell(addDays(start, d), true));
+  } else {
+    // Год — как в GitHub: столбец — неделя, строка — день недели, сверху месяцы
+    grid = el("div", "act-grid act-year");
+    const weekdays = el("div", "act-weekdays");
+    for (let i = 0; i < 7; i++) weekdays.append(el("span", "", weekdayName(i)));
+    const weeks = el("div", "act-weeks");
+    for (let w = 0; w < activityRange / 7; w++) {
+      const column = el("div", "act-week");
+      const monday = addDays(start, w * 7);
+      const month = el("span", "act-month");
+      if (w === 0 || monday.getMonth() !== addDays(monday, -7).getMonth()) {
+        month.textContent = monday.toLocaleDateString(LOCALE, { month: "short" });
+      }
+      column.append(month);
+      for (let d = 0; d < 7; d++) column.append(dayCell(addDays(monday, d), false));
+      weeks.append(column);
     }
-    column.append(month);
-    for (let d = 0; d < 7; d++) {
-      const date = addDays(monday, d);
-      const key = dayKey(date);
-      const count = days.get(key)?.length ?? 0;
-      const future = date > today;
-      const cell = el("button", `act-cell l${activityLevel(count)}${future ? " future" : ""}${key === activityDay ? " selected" : ""}${key === dayKey(today) ? " today" : ""}`);
-      if (!year) cell.textContent = date.getDate();
-      cell.title = `${formatDay(date, true)}: ${count} ${plural(count, "задача", "задачи", "задач")}`;
-      cell.disabled = future;
-      cell.addEventListener("click", () => { activityDay = activityDay === key ? null : key; renderActivity(); });
-      column.append(cell);
-    }
-    weeks.append(column);
+    grid.append(weekdays, weeks);
   }
-  grid.append(weekdays, weeks);
 
   // Легенда: меньше → больше
   const legend = el("div", "act-legend");
@@ -183,7 +180,10 @@ function renderActivity() {
     dayBox.append(el("p", "act-hint", t("Нажми на день — покажу, что закрыто")));
   }
 
-  activityEl.replaceChildren(stats, nav, grid, legend, dayBox);
+  // сетка и легенда одной ширины (легенда — под правым краем сетки), ниже — серия
+  const box = el("div", "act-box");
+  box.append(grid, legend);
+  activityEl.replaceChildren(nav, box, streak, dayBox);
 }
 
 // Показать вкладку (из route) и перерисовывать при изменении задач
