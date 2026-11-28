@@ -1140,7 +1140,7 @@ graphAddEl.addEventListener("submit", async (event) => {
     setTimeout(() => { if (graphAddParent === parentId) placeGraphAdd(graphView); }, 300);
     graphAddInput.focus();
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   }
 });
 graphAddInput.addEventListener("keydown", (event) => {

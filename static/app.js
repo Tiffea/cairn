@@ -381,7 +381,7 @@ async function takeToBoard(task, columnId) {
     await api(`/tasks/${task.id}/board`, { method: "POST", body: { column_id: columnId } });
     return true;
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
     return false;
   } finally {
     await loadTree();
@@ -762,7 +762,7 @@ async function act(action) {
   try {
     await action();
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   }
   await loadTree();
 }
@@ -776,7 +776,9 @@ function toggleDone(task) {
     } catch (err) {
       if (err.status !== 409) throw err;
       const n = err.data.open_descendants;
-      if (!confirm(`Внутри «${task.title}» открытых задач: ${n}. Закрыть всё?`)) return;
+      const all = await confirmDialog({ title: `Закрыть «${task.title}» целиком?`,
+                                        text: `Внутри открытых задач: ${n}. Закроются все.`, ok: "Закрыть всё" });
+      if (!all) return;
       await api(`/tasks/${task.id}/close`, { method: "POST", body: { force: true } });
     }
     showUndo(`«${task.title}» закрыта`, () => api(`/tasks/${task.id}/reopen`, { method: "POST" }));
@@ -882,7 +884,7 @@ async function fadeOutTask(taskId, reload = true) {
 
 // Своё окно подтверждения вместо системного confirm: Enter — подтвердить, Esc или клик мимо — отмена.
 // Возвращает Promise<true/false>
-function confirmDialog({ title, text = "", ok = "Да", danger = false }) {
+function confirmDialog({ title, text = "", ok = "Да", danger = false, cancel = "Отмена" }) {
   return new Promise((resolve) => {
     const backdrop = el("div", "dialog-backdrop");
     const box = el("div", "dialog");
@@ -890,9 +892,10 @@ function confirmDialog({ title, text = "", ok = "Да", danger = false }) {
     box.append(el("div", "dialog-title", title));
     if (text) box.append(el("div", "dialog-text", text));
     const buttons = el("div", "dialog-buttons");
-    const cancelBtn = el("button", "btn", "Отмена");
+    const cancelBtn = el("button", "btn", cancel ?? "");
     const okBtn = el("button", danger ? "btn btn-danger" : "btn btn-primary", `${ok} ⏎`);
-    buttons.append(cancelBtn, okBtn);
+    if (cancel) buttons.append(cancelBtn);
+    buttons.append(okBtn);
     box.append(buttons);
     backdrop.append(box);
     document.body.append(backdrop);
@@ -909,7 +912,7 @@ function confirmDialog({ title, text = "", ok = "Да", danger = false }) {
     const onKey = (event) => {
       if (event.key === "Enter") finish(document.activeElement !== cancelBtn);
       else if (event.key === "Escape") finish(false);
-      else if (event.key === "Tab") (document.activeElement === okBtn ? cancelBtn : okBtn).focus();
+      else if (event.key === "Tab") (cancel && document.activeElement === okBtn ? cancelBtn : okBtn).focus();
       else return;
       event.preventDefault();
       event.stopImmediatePropagation();
@@ -919,6 +922,11 @@ function confirmDialog({ title, text = "", ok = "Да", danger = false }) {
     cancelBtn.addEventListener("click", () => finish(false));
     backdrop.addEventListener("mousedown", (event) => { if (event.target === backdrop) finish(false); });
   });
+}
+
+// Сообщение в окне сайта вместо системного alert: одна кнопка «Понятно» (Enter, Esc или клик мимо)
+function notify(text, title = "Не получилось") {
+  return confirmDialog({ title, text, ok: "Понятно", cancel: null });
 }
 
 // Удалить ветку после подтверждения с числом задач
@@ -959,7 +967,7 @@ function makeAddRow(parentId, persistent, parentTitle) {
         due_date: parsed.due,
       } });
     } catch (err) {
-      alert(err.message);
+      notify(err.message);
       return;
     }
     refocusParentId = parentId;
@@ -1044,13 +1052,13 @@ document.getElementById("backup-file").addEventListener("change", async (event) 
   const resp = await fetch("/api/restore", { method: "POST", body: form });
   const data = await resp.json().catch(() => ({}));
   if (!resp.ok) {
-    alert(`Не восстановлено: ${data.error ?? resp.status}`);
+    notify(`${data.error ?? resp.status}`, "Не восстановлено");
     return;
   }
   for (const key of ["history", "collapsed", "graphCollapsed"]) {
     try { localStorage.removeItem(key); } catch {}
   }
-  alert(`Восстановлено: задач ${data.restored.tasks}, наград ${data.restored.rewards}.`);
+  await notify(`Задач: ${data.restored.tasks}, наград: ${data.restored.rewards}.`, "Восстановлено");
   location.hash = "#/list";
   location.reload();
 });
@@ -1062,13 +1070,13 @@ document.getElementById("reset-all").addEventListener("click", async () => {
     "Вернуть можно только из бэкапа.\n\nЧтобы подтвердить, напиши: удалить");
   if (answer === null) return;
   if (answer.trim().toLowerCase() !== "удалить") {
-    alert("Не удалено: нужно написать слово «удалить».");
+    notify("Нужно написать слово «удалить».", "Не удалено");
     return;
   }
   try {
     await api("/reset", { method: "POST", body: { confirm: "удалить" } });
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
     return;
   }
   for (const key of ["history", "collapsed", "graphCollapsed", "graphBranchDone"]) {

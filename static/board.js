@@ -42,7 +42,7 @@ async function boardAct(action) {
     const result = await action();
     if (result?.columns) { boardData = result; renderBoard(); } else await loadBoard();
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
     await loadBoard();
   }
   await loadTree();

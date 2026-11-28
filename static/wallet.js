@@ -56,28 +56,31 @@ async function walletAct(action) {
   try {
     await action();
   } catch (err) {
-    alert(err.message);
+    notify(err.message);
   }
   await Promise.all([loadWallet(), loadTree()]);
 }
 
 // Сбросить копилку после подтверждения: баланс → 0, в истории строка «Сброс копилки»
-document.getElementById("wallet-reset").addEventListener("click", () => {
+document.getElementById("wallet-reset").addEventListener("click", async () => {
   const balance = Number(document.getElementById("wallet-balance").textContent);
   if (!balance) return;
-  if (!confirm(`Сбросить копилку «${walletMilestone.title}»? Все ${balance} баллов спишутся, история останется.`)) return;
+  const yes = await confirmDialog({ title: `Сбросить копилку «${walletMilestone.title}»?`,
+                                    text: `Все ${balance} баллов спишутся, история останется.`, ok: "Сбросить", danger: true });
+  if (!yes) return;
   walletAct(() => api(`/milestones/${walletMilestone.id}/points/reset`, { method: "POST" }));
 });
 
 // Забрать награду после подтверждения
-function claimReward(reward) {
-  if (!confirm(`Забрать «${reward.title}» за ${reward.cost} баллов?`)) return;
+async function claimReward(reward) {
+  if (!await confirmDialog({ title: `Забрать «${reward.title}»?`, text: `Спишется ${reward.cost} баллов.`, ok: "Забрать" })) return;
   walletAct(() => api(`/rewards/${reward.id}/claim`, { method: "POST" }));
 }
 
 // Удалить награду после подтверждения
-function removeReward(reward) {
-  if (!confirm(`Удалить награду «${reward.title}»? Прошлые покупки останутся в истории.`)) return;
+async function removeReward(reward) {
+  if (!await confirmDialog({ title: `Удалить награду «${reward.title}»?`, text: "Прошлые покупки останутся в истории.",
+                             ok: "Удалить", danger: true })) return;
   walletAct(() => api(`/rewards/${reward.id}`, { method: "DELETE" }));
 }
 
@@ -99,7 +102,7 @@ async function openWallet(milestone) {
   document.getElementById("wallet-title").textContent = milestone.title;
   walletEl.hidden = false;
   requestAnimationFrame(() => walletEl.classList.add("open"));
-  await loadWallet().catch((err) => alert(err.message));
+  await loadWallet().catch((err) => notify(err.message));
 }
 
 // Закрыть панель копилки

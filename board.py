@@ -315,9 +315,11 @@ def put_on_board(task_id):
             return bad_request("на доске нужны колонка тем и колонка подзадач — назначь их в меню колонки (⋯)")
         coming = sum(1 for kid in children if kid["board_column_id"] is None and kid["status"] == "open")
         if not room_left(db, kids_column, coming):
-            return {"error": f"в «{kids_column['title']}» не хватит места для {coming} подзадач", "limit": True}, 409
+            return {"error": f"В колонке «{kids_column['title']}» не хватит места для {coming} подзадач. "
+                             "Освободи место или подними лимит в меню колонки (⋯).", "limit": True}, 409
     if task["board_column_id"] != column["id"] and not room_left(db, column, 1):
-        return {"error": f"в колонке «{column['title']}» уже {column['wip_limit']} из {column['wip_limit']}",
+        return {"error": f"Колонка «{column['title']}» заполнена: {column['wip_limit']} из {column['wip_limit']}. "
+                         "Убери из неё задачу или подними лимит в меню колонки (⋯).",
                 "limit": True}, 409
 
     with db:

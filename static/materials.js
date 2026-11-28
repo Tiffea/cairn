@@ -51,7 +51,7 @@ async function loadMaterials() {
 
 // Выполнить запрос и перечитать; ошибку показать
 async function materialsAct(action) {
-  try { await action(); } catch (err) { alert(err.message); }
+  try { await action(); } catch (err) { notify(err.message); }
   await loadMaterials();
 }
 
