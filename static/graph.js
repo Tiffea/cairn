@@ -620,8 +620,39 @@ function graphStarts(trees) {
 const graphCrumbsEl = document.getElementById("graph-crumbs");
 function renderGraphCrumbs() {
   if (graphFilterId === null || !findTask(currentTrees, graphFilterId)) return graphCrumbsEl.replaceChildren();
-  graphCrumbsEl.replaceChildren(...crumbs(currentTrees, graphFilterId, "Все", "#/graph", (id) => `#/graph/${id}`));
+  // «← Общий граф» (и Esc) — назад ко всему графу с отъездом камеры; «Все» в пути — то же самое
+  const back = el("button", "graph-back", "← Общий граф");
+  back.title = "Вернуться на общий граф (Esc)";
+  back.addEventListener("click", () => backToWhole(graphView));
+  const parts = crumbs(currentTrees, graphFilterId, "Все", "#/graph", (id) => `#/graph/${id}`);
+  parts[0].addEventListener("click", (event) => { event.preventDefault(); backToWhole(graphView); });
+  graphCrumbsEl.replaceChildren(back, ...parts);
 }
+
+// Назад на общий граф: камера отъезжает от ветки, экран гаснет, проявляется весь граф, вписанный в экран
+function backToWhole(view) {
+  if (!view.network) { location.hash = "#/graph"; return; }
+  closeGraphAdd();
+  markInteraction(true);
+  view.network.moveTo({ scale: Math.max(ZOOM_MIN, view.network.getScale() * 0.2),
+                        animation: { duration: 650, easingFunction: "easeInCubic" } });
+  view.el.classList.add("graph-leaving");
+  setTimeout(() => {
+    location.hash = "#/graph";
+    setTimeout(() => {
+      view.network.fit({ animation: false });
+      view.el.classList.remove("graph-leaving");
+    }, 60);
+  }, 660);
+}
+
+// Esc на отдельной ветке — назад на общий граф (если не открыты редактор, меню или окна)
+window.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape" || document.body.dataset.view !== "graph" || graphFilterId === null) return;
+  if (!editorEl.hidden || !taskMenu.hidden || !graphAddEl.hidden || document.querySelector(".dialog-backdrop, .lightbox")) return;
+  if (isTyping(event)) return;
+  backToWhole(graphView);
+});
 
 // «Показать отдельно» с графа: камера наезжает на узел, экран гаснет, и проявляется граф одной этой ветки
 function showSeparately(view, id) {

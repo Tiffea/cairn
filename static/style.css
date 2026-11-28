@@ -156,7 +156,13 @@ body:not([data-view="list"]) .for-list { display: none; }
 #graph { position: absolute; inset: 0; transition: opacity 0.28s ease; }
 /* «Показать отдельно»: пока камера наезжает на узел, экран гаснет; новый граф проявляется */
 #graph.graph-leaving { opacity: 0; transition: opacity 0.3s ease 0.35s; }
-.graph-crumbs { position: absolute; top: 14px; left: 16px; right: 80px; z-index: 5; margin: 0; pointer-events: auto; }
+.graph-crumbs { position: absolute; top: 14px; left: 16px; right: 80px; z-index: 5; margin: 0; pointer-events: auto;
+  display: flex; align-items: center; flex-wrap: wrap; gap: 2px 0; }
+.graph-back {
+  margin-right: 14px; padding: 4px 12px; border: 1px solid var(--line); border-radius: 999px; cursor: pointer;
+  background: var(--panel); color: var(--text); font-size: 13px;
+}
+.graph-back:hover { border-color: var(--fill); }
 body.compact .graph-crumbs { top: 52px; }
 
 /* Строка ввода новой задачи в шапке; распознанное — выпадает под ней, пока строка в фокусе */
